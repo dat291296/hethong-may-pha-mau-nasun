@@ -28,7 +28,8 @@ export function colorantDevice(machine, dispensers) {
   const { device } = resolveEquipmentSlot(machine, 'dispenser', dispensers);
   const serial = normalizeOptionalSerial(device?.serial);
   const expected = normalizeOptionalSerial(machine.dispenserSerial);
-  if (!serial || (expected && expected.toUpperCase() !== serial.toUpperCase())) return null;
+  if (!serial) return !expected && device?.id && machine.setCode && machine.dispenserId === device.id ? device : null;
+  if (expected && expected.toUpperCase() !== serial.toUpperCase()) return null;
   const matches = dispensers.filter(row => normalizeOptionalSerial(row.serial)?.toUpperCase() === serial.toUpperCase());
   return matches.length === 1 ? device : null;
 }

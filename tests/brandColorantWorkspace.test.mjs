@@ -8,7 +8,7 @@ test('a replacement selects its own layout and a transferred dispenser keeps its
   const incoming = { id: 'B', serial: 'SN02', setCode: 'S1' };
   const noSerial = { id: 'C', serial: null, setCode: 'S3' };
   const noSerialSet = { setCode: 'S3', dispenserId: 'C' };
-  assert.equal(colorantDevice(noSerialSet, [noSerial]), null);
+  assert.equal(colorantDevice(noSerialSet, [noSerial]), noSerial);
   assert.equal(colorantDevice({ setCode: 'S3' }, [noSerial]), null);
   assert.equal(colorantDevice(noSerialSet, [noSerial, { ...noSerial, id: 'D' }]), null);
   const identified = { ...noSerial, serial: 'SN03' };
