@@ -1,10 +1,23 @@
 import React, { useState } from 'react';
+import { resolveEquipmentSlot } from '../lib/equipmentReplacement.js';
+import { isUnknownSerial } from '../lib/deviceSerial.js';
 import { COLORANTS, SLOT_STATES, displayColorantSlots, hasColorantLayout, colorantDevice, supportsColorantSlots, validColorantSlots } from '../lib/colorantSlots.js';
 
 export default function ColorantSlots({ machine, dispensers, editable, onSave }) {
   const device = colorantDevice(machine, dispensers);
-  if (!device) return supportsColorantSlots(machine.dispenserModel)
-    ? <p className="colorant-notice">⚠ Cần đối chiếu số seri để xác định sơ đồ ống màu.</p> : null;
+  if (!device) {
+    const linked = resolveEquipmentSlot(machine, 'dispenser', dispensers).device;
+    if (!supportsColorantSlots(linked?.model || machine.dispenserModel)) return null;
+    const missingSerial = linked && isUnknownSerial(linked.serial);
+    return <details className="colorant-panel">
+      <summary><strong>Vị trí ống màu CCA</strong>
+        <span className="colorant-notice">{missingSerial ? '⚠ Chưa có sê-ri máy chiết' : '⚠ Cần đối chiếu máy chiết'}</span>
+      </summary>
+      <p>{missingSerial
+        ? 'Bổ sung số sê-ri trong hồ sơ máy chiết để nhập sơ đồ 16 ống màu.'
+        : 'Đối chiếu liên kết và số sê-ri của máy chiết trước khi nhập sơ đồ ống màu.'}</p>
+    </details>;
+  }
   if (!supportsColorantSlots(device.model)) return null;
   return <SerialLayout key={JSON.stringify([device.id, device.serial])} device={device} editable={editable} onSave={onSave} />;
 }

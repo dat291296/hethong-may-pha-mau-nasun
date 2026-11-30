@@ -6,6 +6,13 @@ import { COLORANTS, displayColorantSlots, hasColorantLayout, colorantDevice, sup
 test('a replacement selects its own layout and a transferred dispenser keeps its layout', () => {
   const old = { id: 'A', serial: 'SN01', setCode: 'S2', colorantSlots: Object.keys(COLORANTS) };
   const incoming = { id: 'B', serial: 'SN02', setCode: 'S1' };
+  const noSerial = { id: 'C', serial: null, setCode: 'S3' };
+  const noSerialSet = { setCode: 'S3', dispenserId: 'C' };
+  assert.equal(colorantDevice(noSerialSet, [noSerial]), null);
+  assert.equal(colorantDevice({ setCode: 'S3' }, [noSerial]), null);
+  assert.equal(colorantDevice(noSerialSet, [noSerial, { ...noSerial, id: 'D' }]), null);
+  const identified = { ...noSerial, serial: 'SN03' };
+  assert.equal(colorantDevice(noSerialSet, [identified]), identified);
   const fleet = [old, incoming];
   const originalSite = { setCode: 'S1', dispenserId: 'B', dispenserSerial: 'SN02' };
   assert.equal(colorantDevice(originalSite, fleet), incoming);
