@@ -51,8 +51,8 @@ try {
     await page.route('**/*', route => new URL(route.request().url()).origin === 'http://127.0.0.1:5195' ? route.continue() : route.abort());
     const desktop = () => page.setViewportSize({width:1280,height:844});
     await desktop();
-    await page.getByRole('button',{name:'Đối Tác & Thiết Bị',exact:true}).click();
-    await page.getByRole('button',{name:'Bộ Máy & Kho Thiết Bị',exact:true}).click();
+    await page.getByRole('button',{name:'Đối tác & thiết bị',exact:true}).click();
+    await page.getByRole('button',{name:'Bộ máy & kho thiết bị',exact:true}).click();
     await page.locator('.assetmanagement-screen').waitFor();
     const viewports = [];
     for (const width of [320,390,768,1280]) {
@@ -71,13 +71,13 @@ try {
     await page.locator('.machine-profile-modal').waitFor();
     await page.getByRole('button',{name:'Đóng hồ sơ máy',exact:true}).click();
     await desktop();
-    await page.getByRole('button',{name:'Nhà Phân Phối (NPP)',exact:true}).click();
+    await page.getByRole('button',{name:'Nhà phân phối (NPP)',exact:true}).click();
     await page.getByRole('button',{name:'Thêm NPP',exact:true}).click();
     await page.getByPlaceholder('09xx xxx xxx').fill('12');
     await page.locator('#npp-phone-feedback').filter({hasText:'không đúng định dạng'}).waitFor();
     await page.getByRole('button',{name:'Hủy Bỏ',exact:true}).click();
     await page.getByRole('button',{name:/KỸ THUẬT & BẢO TRÌ/i}).click();
-    await page.getByRole('button',{name:/Xử Lý & Sửa Chữa Máy/}).first().click();
+    await page.getByRole('button',{name:/Xử lý & sửa chữa máy/}).first().click();
     await page.getByRole('button',{name:'Tạo phiếu',exact:true}).click();
     await page.locator('input[aria-describedby="repair-serial-feedback"]').fill('???');
     await page.locator('#repair-serial-feedback').filter({hasText:'chỉ được chứa'}).waitFor();
@@ -85,10 +85,10 @@ try {
     await page.screenshot({path:${JSON.stringify(resolve(output, 'repair-mobile.png'))},fullPage:false});
     const close = page.locator('.modal-header button').last(); await close.click();
     await desktop();
-    await page.getByRole('button',{name:/Lịch Bảo Trì 1 Năm/}).first().click();
+    await page.getByRole('button',{name:/Lịch bảo trì 1 năm/}).first().click();
     await page.locator('.maintenanceschedule-screen').waitFor();
     await page.context().setOffline(true);
-    await page.getByRole('button',{name:'Nhà Phân Phối (NPP)',exact:true}).click();
+    await page.getByRole('button',{name:'Nhà phân phối (NPP)',exact:true}).click();
     await page.locator('.nppmanagement-screen').waitFor();
     await page.context().setOffline(false);
     if(errors.length) throw Error('UI_RUNTIME_ERROR');

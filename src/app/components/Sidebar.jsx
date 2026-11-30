@@ -66,35 +66,35 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
   const menuGroups = [
     {
       id: 'partner_assets',
-      label: 'Đối Tác & Thiết Bị',
+      label: 'Đối tác & thiết bị',
       icon: Building2,
       items: [
-        { id: 'npp', label: 'Nhà Phân Phối (NPP)', icon: Building2 },
-        { id: 'assets', label: 'Bộ Máy & Kho Thiết Bị', icon: Cpu },
-        { id: 'workflows', label: 'Cấp Phát / Thu Hồi', icon: ArrowLeftRight },
+        { id: 'npp', label: 'Nhà phân phối (NPP)', icon: Building2 },
+        { id: 'assets', label: 'Bộ máy & kho thiết bị', icon: Cpu },
+        { id: 'workflows', label: 'Cấp phát / thu hồi', icon: ArrowLeftRight },
       ]
     },
     {
       id: 'tech_maint',
-      label: 'Kỹ Thuật & Bảo Trì',
+      label: 'Kỹ thuật & bảo trì',
       icon: Wrench,
       items: [
-        { id: 'repairs', label: 'Xử Lý & Sửa Chữa Máy', icon: Wrench, badge: pendingRepairCount },
-        { id: 'maintenance', label: 'Lịch Bảo Trì 1 Năm', icon: CalendarClock, badge: maintenanceCount },
-        { id: 'techHandbook', label: 'Sổ Tay Kỹ Thuật (SOP)', icon: BookOpen, badgeText: 'SOPs' },
-        { id: 'routeMap', label: 'Bản Đồ Tuyến Đường', icon: MapPin, badgeText: 'GPS' },
+        { id: 'repairs', label: 'Xử lý & sửa chữa máy', icon: Wrench, badge: pendingRepairCount },
+        { id: 'maintenance', label: 'Lịch bảo trì 1 năm', icon: CalendarClock, badge: maintenanceCount },
+        { id: 'techHandbook', label: 'Sổ tay kỹ thuật (SOP)', icon: BookOpen, badgeText: 'SOPs' },
+        { id: 'routeMap', label: 'Bản đồ tuyến đường', icon: MapPin, badgeText: 'GPS' },
       ]
     },
     {
       id: 'system_settings',
-      label: 'Hệ Thống & Nhật Ký',
+      label: 'Hệ thống & nhật ký',
       icon: FileText,
       items: [
-        { id: 'auditLogs', label: 'Nhật Ký Tác Nghiệp', icon: FileText },
-        { id: 'syncLog', label: 'Lịch Sử Đồng Bộ', icon: FileClock },
+        { id: 'auditLogs', label: 'Nhật ký tác nghiệp', icon: FileText },
+        { id: 'syncLog', label: 'Lịch sử đồng bộ', icon: FileClock },
         ...(role === 'admin' ? [
-          { id: 'users', label: 'Quản Lý Tài Khoản', icon: UserCheck },
-          { id: 'adminChanges', label: 'Lịch Sử Chỉnh Sửa', icon: History }
+          { id: 'users', label: 'Quản lý tài khoản', icon: UserCheck },
+          { id: 'adminChanges', label: 'Lịch sử chỉnh sửa', icon: History }
         ] : [])
       ]
     }
@@ -298,7 +298,7 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <LayoutDashboard size={18} color={activeTab === 'dashboard' ? 'var(--accent-cyan)' : 'var(--text-muted)'} />
-            <span>Dashboard Tổng Quan</span>
+            <span>Tổng quan</span>
           </div>
         </button>
 
@@ -326,11 +326,9 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
                   borderRadius: '6px',
                   border: 'none',
                   background: 'transparent',
-                  color: hasActiveChild ? 'var(--text-main)' : 'var(--text-muted)',
-                  fontWeight: '700',
-                  fontSize: '0.75rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
+                  color: hasActiveChild ? 'var(--accent-cyan)' : 'var(--text-muted)',
+                  fontWeight: hasActiveChild ? '700' : '500',
+                  fontSize: '0.875rem',
                   cursor: 'pointer',
                 }}
               >

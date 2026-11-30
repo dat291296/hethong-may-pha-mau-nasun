@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scopeBrand, scopeWorkspace } from '../src/shared/workspace/regionalWorkspace.js';
-import { COLORANTS, displayColorantSlots, colorantDevice, supportsColorantSlots, validColorantSlots } from '../src/modules/equipment/lib/colorantSlots.js';
+import { COLORANTS, displayColorantSlots, hasColorantLayout, colorantDevice, supportsColorantSlots, validColorantSlots } from '../src/modules/equipment/lib/colorantSlots.js';
 
 test('a replacement selects its own layout and a transferred dispenser keeps its layout', () => {
   const old = { id: 'A', serial: 'SN01', setCode: 'S2', colorantSlots: Object.keys(COLORANTS) };
@@ -31,8 +31,11 @@ test('brand follows distributor, respects historical ticket owner and excludes c
 });
 
 test('partial 16-slot layouts and legacy 14-slot layouts remain valid', () => {
-  for (const model of ['Satint A2', 'Santint A2-100']) assert.ok(supportsColorantSlots(model));
+  for (const model of ['Satint A2', 'Santint A2-100', 'A2-100', 'Hero', 'D200', 'Hero 200', 'HERO D200']) assert.ok(supportsColorantSlots(model));
   assert.equal(supportsColorantSlots('Satint A20'), false);
+  for (const model of ['Hero 2000', 'D2000', 'Other A2', 'Hero 300']) assert.equal(supportsColorantSlots(model), false);
+  for (const slots of [null, Array(16).fill('')]) assert.equal(hasColorantLayout(slots), false);
+  for (const code of ['BROKEN', 'UNUSED', 'AXX']) assert.ok(hasColorantLayout([code, ...Array(15).fill('')]));
   const codes = Object.keys(COLORANTS);
   assert.ok(validColorantSlots([...codes].reverse()));
   assert.equal(validColorantSlots(codes.slice(1)), false);

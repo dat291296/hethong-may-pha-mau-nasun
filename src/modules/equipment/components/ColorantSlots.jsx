@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { COLORANTS, SLOT_STATES, displayColorantSlots, colorantDevice, supportsColorantSlots, validColorantSlots } from '../lib/colorantSlots.js';
+import { COLORANTS, SLOT_STATES, displayColorantSlots, hasColorantLayout, colorantDevice, supportsColorantSlots, validColorantSlots } from '../lib/colorantSlots.js';
 
 export default function ColorantSlots({ machine, dispensers, editable, onSave }) {
   const device = colorantDevice(machine, dispensers);
   if (!device) return supportsColorantSlots(machine.dispenserModel)
-    ? <p>Vị trí ống màu CCA · Cần đối chiếu số seri máy chiết.</p> : null;
+    ? <p className="colorant-notice">⚠ Cần đối chiếu số seri để xác định sơ đồ ống màu.</p> : null;
   if (!supportsColorantSlots(device.model)) return null;
   return <SerialLayout key={JSON.stringify([device.id, device.serial])} device={device} editable={editable} onSave={onSave} />;
 }
@@ -30,7 +30,10 @@ function SerialLayout({ device, editable, onSave }) {
     }
   }
   return <details className="colorant-panel">
-    <summary><strong>Vị trí ống màu CCA</strong><small>16 ống{broken > 0 ? ' · ⚠ ' + broken + ' ống hỏng' : ''}{unused > 0 ? ' · ' + unused + ' không sử dụng' : ''}</small></summary>
+    <summary><strong>Vị trí ống màu CCA</strong><small>16 ống</small>
+      {!hasColorantLayout(device.colorantSlots) && <span className="colorant-notice">⚠ Chưa có vị trí ống màu</span>}
+      {broken > 0 && <span className="colorant-notice broken">⚠ {broken} ống hỏng</span>}
+      {unused > 0 && <span className="colorant-notice">⊘ {unused} ống không sử dụng</span>}</summary>
     <p>{device.model} · Seri <strong>{device.serial}</strong> · Màu hiển thị tham khảo</p>
     {broken > 0 && <p role="alert" className="colorant-warning">⚠ Có {broken} ống hỏng cần kiểm tra trước khi sử dụng máy.</p>}
     {draft && <p>Chọn mã màu hoặc trạng thái cho từng ống. Bạn có thể lưu sau khi sửa một ống.</p>}
@@ -46,8 +49,8 @@ function SerialLayout({ device, editable, onSave }) {
           setDraft(next);
           setMessage('');
         }}><option value="">Chưa ghi nhận</option><option value="UNUSED">Không sử dụng</option><option value="BROKEN">⚠ Hỏng</option>{Object.keys(COLORANTS).map(value =>
-          <option key={value}>{value}</option>)}</select> : <strong>{code === 'BROKEN' ? '⚠ Hỏng' : SLOT_STATES[code] || code || '—'}</strong>}
-        <small>{name}</small>
+          <option key={value}>{value}</option>)}</select> : <strong>{code === 'BROKEN' ? '⚠ Hỏng' : code === 'UNUSED' ? '⊘ Không sử dụng' : code || '—'}</strong>}
+        {(!SLOT_STATES[code] || draft) && <small>{name}</small>}
       </div>;
     })}</div>
     {editable && <div className="workspace-actions">{draft ? <>
