@@ -11,7 +11,7 @@ if (!['postgres:', 'postgresql:'].includes(destination.protocol) || ref !== appr
   || api.hostname !== approved + '.supabase.co' || !destination.password) {
   throw new Error('Production destination mismatch');
 }
-const filename = process.argv.includes('--sixteen')
+const filename = process.argv.includes('--without-serial') ? '20261130000100_colorant_slots_without_serial.sql' : process.argv.includes('--sixteen')
   ? '20261126000200_sixteen_colorant_slots.sql' : '20261126000100_dispenser_colorant_slots.sql';
 const migration = (await readFile('supabase/migrations/' + filename, 'utf8'))
   .replace(/^\s*(begin|commit);\s*$/gim, '');

@@ -47,7 +47,7 @@ function SerialLayout({ device, editable, onSave }) {
       {!hasColorantLayout(device.colorantSlots) && <span className="colorant-notice">⚠ Chưa có vị trí ống màu</span>}
       {broken > 0 && <span className="colorant-notice broken">⚠ {broken} ống hỏng</span>}
       {unused > 0 && <span className="colorant-notice">⊘ {unused} ống không sử dụng</span>}</summary>
-    <p>{device.model} · Seri <strong>{device.serial}</strong> · Màu hiển thị tham khảo</p>
+    <p>{device.model} · <strong>{isUnknownSerial(device.serial) ? 'Mã máy ' + device.id : 'Seri ' + device.serial}</strong> · Màu hiển thị tham khảo</p>
     {broken > 0 && <p role="alert" className="colorant-warning">⚠ Có {broken} ống hỏng cần kiểm tra trước khi sử dụng máy.</p>}
     {draft && <p>Chọn mã màu hoặc trạng thái cho từng ống. Bạn có thể lưu sau khi sửa một ống.</p>}
     <div className="colorant-grid">{slots.map((code, index) => {

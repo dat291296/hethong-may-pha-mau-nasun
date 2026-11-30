@@ -1,3 +1,4 @@
+import SafePortal from '../../../shared/components/SafePortal.jsx';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
 import React from 'react';
 import { Camera } from 'lucide-react';
@@ -5,7 +6,7 @@ import { Camera } from 'lucide-react';
 export default function StockDeviceDialog({ addDeviceCategory, addFormData, closeStockEditor, handleAddDeviceSubmit, isSavingDevice, modelOptions, setAddFormData, setScanTargetField, setShowScanSerialModal, showAddDeviceModal, stockDraft }) {
   return (<>{/* ADD STOCK DEVICE MODAL */}
       {showAddDeviceModal && (
-        <div className="modal-overlay">
+        <SafePortal><div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '560px' }}>
             <div className="modal-header">
               <h3 style={{ fontWeight: '800' }}>
@@ -156,7 +157,7 @@ export default function StockDeviceDialog({ addDeviceCategory, addFormData, clos
               </div>
             </form>
           </div>
-        </div>
+        </div></SafePortal>
       )}
 
       </>);

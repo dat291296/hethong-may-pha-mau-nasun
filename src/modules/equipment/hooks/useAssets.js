@@ -9,7 +9,6 @@ import { recordOperationalError } from '../../../shared/diagnostics/operationalD
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { saveDeviceEdit } from '../lib/deviceEdit.js';
 import { supportsColorantSlots, validColorantSlots } from '../lib/colorantSlots.js';
-import { isUnknownSerial } from '../lib/deviceSerial.js';
 import { requireCompleteWrite } from '../../../shared/data-access/guardedWrite.js';
 import { ASSET_TABLES, DEVICE_TABLES, assetColumns, assetCacheKey, cachedAssetSnapshot, createAssetRefreshQueue, createAssetReadBarrier } from '../lib/assetQuery.js';
 import { fetchAllRows } from '../../../shared/data-access/paginatedQuery.js';
@@ -316,7 +315,7 @@ export function useAssets() {
     }
     await withAssetWrite(async () => {
       const current = assetStateRef.current.dispensers.find(row => row.id === device.id);
-      if (isUnknownSerial(device.serial) || !current || current.serial !== device.serial || current.updatedAt !== device.updatedAt) {
+      if (!device.id || !current || current.serial !== device.serial || current.updatedAt !== device.updatedAt) {
         throw new Error('Máy hoặc sơ đồ đã thay đổi. Hãy mở lại đúng số seri trước khi lưu.');
       }
       let revision = new Date().toISOString();
@@ -324,7 +323,7 @@ export function useAssets() {
         if (!navigator.onLine) throw new Error('Cần kết nối mạng để lưu sơ đồ ống màu.');
         if (!device.updatedAt) throw new Error('Tải lại thông tin máy trước khi lưu.');
         const result = requireCompleteWrite(await safeQuery(client => client.from('dispensers')
-          .update({ colorant_slots: slots }).eq('serial', device.serial).eq('id', device.id)
+          .update({ colorant_slots: slots }).eq('id', device.id)
           .eq('updated_at', device.updatedAt).select('id,updated_at'), 'saveColorantSlots'));
         revision = result.data[0].updated_at;
       }

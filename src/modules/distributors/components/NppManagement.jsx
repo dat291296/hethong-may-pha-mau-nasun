@@ -1,4 +1,5 @@
 import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
+import { normalizeOptionalSerial } from '../../equipment/lib/deviceSerial.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
@@ -381,7 +382,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
             if (!slotDispensers) break;
             const device = colorantDevice(machine, slotDispensers);
             if (device && supportsColorantSlots(device.model) && !hasColorantLayout(device.colorantSlots)) {
-              missingLayouts.push({ machine, serial: device.serial });
+              missingLayouts.push({ machine, serial: normalizeOptionalSerial(device.serial) || device.id });
             }
           }
           const isWithdrawn = linkedSets.length > 0 && linkedSets.every(set => set.status === 'DA_THU_HOI');
@@ -446,7 +447,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                   <div className="workspace-actions">
                     {missingLayouts.map(({ machine, serial }) => (
                       <button key={serial} type="button" className="btn btn-secondary btn-sm"
-                        aria-label={`Mở hồ sơ máy có số seri ${serial}`}
+                        aria-label={`Mở hồ sơ máy ${serial}`}
                         onClick={() => onOpenMachineProfile(machine)}>{serial}</button>
                     ))}
                   </div>
