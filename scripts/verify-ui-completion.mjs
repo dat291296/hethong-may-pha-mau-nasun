@@ -69,6 +69,12 @@ try {
     await page.getByRole('button',{name:'Lưu Thay Đổi',exact:true}).waitFor();
     await page.getByRole('button',{name:'← Quay lại hồ sơ máy',exact:true}).click();
     await page.locator('.machine-profile-modal').waitFor();
+    const computerSlot = page.locator('.equipment-slot').filter({has:page.getByRole('heading',{name:'Máy tính',exact:true})});
+    await computerSlot.getByRole('button',{name:'Thay thiết bị',exact:true}).click();
+    const replacement = page.locator('.equipment-replacement-modal');
+    await replacement.getByRole('button',{name:'Thêm máy tính vào kho'}).click();
+    await page.getByRole('button',{name:'Hủy Bỏ',exact:true}).click();
+    await replacement.getByRole('button',{name:'← Quay lại hồ sơ máy'}).click();
     await page.getByRole('button',{name:'Đóng hồ sơ máy',exact:true}).click();
     await desktop();
     await page.getByRole('button',{name:'Nhà phân phối (NPP)',exact:true}).click();
