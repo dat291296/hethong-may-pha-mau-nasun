@@ -1068,7 +1068,7 @@ function AppWorkspace() {
 
           {activeTab === 'npp' && (
             <NppManagement
-              slotDispensers={assetDetailsReady ? regionalData.dispensers : []}
+              slotDispensers={assetDetailsReady ? regionalData.dispensers : null}
               onSaveSlots={saveColorantSlots}
               workspaceBrand={brand}
               codeCatalog={npps}

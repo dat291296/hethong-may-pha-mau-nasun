@@ -1561,7 +1561,7 @@ body:has(.modal-backdrop) .mobile-bottom-nav,
     min-height: 44px;
     margin-top: 12px;
     font-family: var(--font-sans);
-    letter-spacing: .06em !important;
+    letter-spacing: normal;
   }
 
   .desktop-sidebar nav .sidebar-sub-item:hover,
@@ -2516,6 +2516,11 @@ html {
 .colorant-swatch { height: 10px; border-radius: 3px; border: 1px solid var(--border-color); }
 
 .colorant-cell.is-broken { border: 2px solid #ef6b65; background: rgba(239,107,101,.09); }
-.colorant-cell.is-unused { border-style: dashed; }
+.colorant-cell.is-unused { border: 2px dashed #b7791f; background: rgba(245,158,11,.12); }
+.colorant-cell.is-unused .colorant-swatch { background: repeating-linear-gradient(135deg, transparent 0 4px, #b7791f 4px 6px); }
+.colorant-cell.is-broken .colorant-swatch { background: #cb4941; }
+.colorant-notice { display: inline-block; margin: .25rem; padding: .25rem .55rem; border-radius: 6px; background: #fef3c7; color: #78350f; font-size: .82rem; font-weight: 600; }
+.colorant-notice.broken { background: #fee2e2; color: #991b1b; }
+.sidebar-menu-btn, .sidebar-group-header, .sidebar-sub-item { font-family: var(--font-sans); }
 .colorant-warning { color: #ef6b65; font-weight: 600; }
 @media (max-width: 520px) { .colorant-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } .colorant-panel { padding: 10px; } }

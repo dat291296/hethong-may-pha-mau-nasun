@@ -11,8 +11,13 @@ import { Camera, ZoomIn, Upload } from 'lucide-react';
 import LazyImage from '../../../shared/components/LazyImage.jsx';
 import { isUnknownSerial } from '../lib/deviceSerial.js';
 
-export default function MachineProfileDialog({ onSaveSlots, can, computers, dispensers, editingDevice, editingSet, getSetPhotos, handleOpenEditDevice, handleOpenEditSet, machineProfile, mixers, onReplaceEquipment, onRequestMaintenance, onRequestRepair, printers, profileTab, replacement, replacementEvents, replacementHistoryError, selectedSetDetails, setProfileTab, setReplacement, setSelectedPhotoViewer, setSelectedSetDetails, systemSets, user }) {
-  return (<>{/* COMBO SET DETAIL & FULL PHOTO GALLERY MODAL */}
+export default function MachineProfileDialog({ onSaveSlots, can, computers, dispensers, editingDevice, editingSet, getSetPhotos, handleOpenEditDevice, handleOpenEditSet, machineProfile, mixers, onReplaceEquipment, onRequestMaintenance, onRequestRepair, printers, profileTab: requestedTab, replacement, replacementEvents, replacementHistoryError, selectedSetDetails, setProfileTab, setReplacement, setSelectedPhotoViewer, setSelectedSetDetails, systemSets, user }) {
+  const showDocuments = selectedSetDetails && !selectedSetDetails.nppId && !machineProfile?.npp;
+  const missingFields = selectedSetDetails ? missingSystemSetFields(selectedSetDetails) : [];
+  const tabs = [['equipment', 'Thiết bị'], ['history', 'Lịch sử']];
+  if (showDocuments) tabs.push(['documents', 'Tài liệu & Ảnh']);
+  const profileTab = tabs.some(([key]) => key === requestedTab) ? requestedTab : 'equipment';
+  return (<>
       {selectedSetDetails && !editingDevice && !editingSet && !replacement && (
         <SafePortal>
           <div className="modal-overlay">
@@ -33,11 +38,11 @@ export default function MachineProfileDialog({ onSaveSlots, can, computers, disp
               </div>
 
               <div className="modal-body machine-profile-body">{profileTab!=='equipment' && <button className="btn btn-secondary btn-sm" onClick={()=>setProfileTab('equipment')}>← Quay lại hồ sơ máy</button>}
-<div className="workspace-tabs">{[['equipment','Thiết bị'],['history','Lịch sử'],['documents','Tài liệu & Ảnh']].map(([key,label]) => <button key={key} aria-pressed={profileTab === key} onClick={() => setProfileTab(key)}>{label}</button>)}<button disabled={!can('repair:create') || !onRequestRepair} onClick={() => { onRequestRepair(selectedSetDetails,profileTab); }}>Tạo phiếu sửa chữa</button><button disabled={!can('asset:edit') || !onRequestMaintenance} onClick={() => { onRequestMaintenance(selectedSetDetails,profileTab); }}>Bảo trì</button></div>
+<div className="workspace-tabs">{tabs.map(([key,label]) => <button key={key} aria-pressed={profileTab === key} onClick={() => setProfileTab(key)}>{label}</button>)}<button disabled={!can('repair:create') || !onRequestRepair} onClick={() => { onRequestRepair(selectedSetDetails,profileTab); }}>Tạo phiếu sửa chữa</button><button disabled={!can('asset:edit') || !onRequestMaintenance} onClick={() => { onRequestMaintenance(selectedSetDetails,profileTab); }}>Bảo trì</button></div>
                 {profileTab === 'history' && <>{replacementHistoryError&&<p role="alert" className="resource-error">{replacementHistoryError}</p>}<MachineProfileHistory items={[...machineProfile.history.filter(item=>!replacementEvents.some(event=>item.key==='audit:AUDIT-'+event.operation_id)),...replacementEvents.filter(event=>event.set_code===selectedSetDetails.setCode).map(event=>({key:'replacement:'+event.operation_id,title:event.action==='relink'?'Đối chiếu liên kết':'Lắp / tháo thiết bị',at:event.changed_at,detail:`${event.category}: ${event.old_device_id||'Chưa gán'} → ${event.new_device_id}. ${event.reason}`,status:event.old_condition}))].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0))}/></>}
                 {profileTab === 'documents' && <TechnicalResources machineModel={selectedSetDetails.dispenserModel} modelOptions={[...new Set(systemSets.map(machine => machine.dispenserModel).filter(Boolean))]} />}
                 <div hidden={profileTab !== 'equipment'}>
-                <p className="resource-muted">Cần bổ sung: {missingSystemSetFields(selectedSetDetails).join(' · ') || 'Đã có các trường thông tin chính'}</p>
+                {missingFields.length > 0 && <p className="resource-muted">Cần bổ sung: {missingFields.join(' · ')}</p>}
                 <div className="equipment-slot-grid">{EQUIPMENT_SLOTS.map(spec=>{const devices={computer:computers,dispenser:dispensers,mixer:mixers,printer:printers}[spec.category];const slot={...spec,...resolveEquipmentSlot(selectedSetDetails,spec.category,devices)};return <article className="equipment-slot" key={slot.category}><h4>{slot.label}</h4>{slot.device?<><strong>{slot.device.model||slot.device.type}</strong><code>{slot.device.id} · {slot.category==='computer'?'Không yêu cầu seri':isUnknownSerial(slot.device.serial)?'⚠ Chưa có seri':slot.device.serial}</code><small>{slot.device.status}</small></>:<p role="status" className="repair-missing-fields">{slot.state==='empty'?'Chưa gán thiết bị':'Liên kết chưa khớp — cần đối chiếu'}{slot.pointer&&<small> Mã đang ghi nhận: {slot.pointer}</small>}</p>}<div className="workspace-actions"><button className="btn btn-secondary btn-sm" disabled={!can('asset:edit')||!slot.device} onClick={()=>handleOpenEditDevice(slot.category,slot.device)}>Chỉnh sửa {slot.label.toLocaleLowerCase('vi')}</button><button className="btn btn-primary btn-sm" disabled={!can('asset:edit')||!onReplaceEquipment||(slot.state==='conflict'&&user?.role!=='admin')} onClick={()=>setReplacement({machine:selectedSetDetails,slot,devices})}>{slot.state==='conflict'?'Đối chiếu liên kết':slot.device?'Thay thiết bị':'Chọn từ kho'}</button></div></article>;})}</div>
                 <ColorantSlots machine={selectedSetDetails} dispensers={dispensers} editable={can('asset:edit') && canEditRegion(user, selectedSetDetails.region)} onSave={onSaveSlots} />
                 <MachineProfileSummary machine={selectedSetDetails} profile={machineProfile} showEquipment={false} />
@@ -54,7 +59,7 @@ export default function MachineProfileDialog({ onSaveSlots, can, computers, disp
                 </div>
 
                 </div>
-                <div hidden={profileTab !== 'documents'}>
+                {profileTab === 'documents' && <div>
                 {/* Full Photos Gallery */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -141,7 +146,7 @@ export default function MachineProfileDialog({ onSaveSlots, can, computers, disp
                     </div>
                   )}
                 </div>
-              </div>
+              </div>}
               </div>
 
               <div className="modal-footer">

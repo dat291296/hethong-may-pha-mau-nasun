@@ -1,3 +1,4 @@
+import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
@@ -24,7 +25,7 @@ import { exportExcel } from '../../../shared/utils/excelExport.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 
-export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slotDispensers = [], onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, npps, systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
+export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, npps, systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
   const { user, can } = useAuth();
   const [searchTerm, setSearchTerm] = useWorkspaceState('npps:search', '');
   useEffect(() => { if (globalSearch) setSearchTerm(globalSearch); }, [globalSearch, setSearchTerm]);
@@ -375,6 +376,14 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
           .map((npp) => {
           const linkedSets = systemSetsReady ? setsByNppId.get(String(npp.id)) || [] : [];
           const assignedSets = systemSetsReady ? linkedSets.filter(set => !['DA_THU_HOI', 'TRONG_KHO'].includes(set.status)) : [];
+          const missingLayouts = [];
+          for (const machine of assignedSets) {
+            if (!slotDispensers) break;
+            const device = colorantDevice(machine, slotDispensers);
+            if (device && supportsColorantSlots(device.model) && !hasColorantLayout(device.colorantSlots)) {
+              missingLayouts.push({ machine, serial: device.serial });
+            }
+          }
           const isWithdrawn = linkedSets.length > 0 && linkedSets.every(set => set.status === 'DA_THU_HOI');
           const isInactive = String(npp.status || '').toLowerCase().includes('ngưng') || isWithdrawn;
           return (
@@ -431,6 +440,17 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                   {npp.name}
                   {missingNppFields(npp).length>0 && <small className="repair-missing-fields">⚠ Cần bổ sung: {missingNppFields(npp).join(' · ')}</small>}
                 </h3>
+
+                {missingLayouts.length > 0 && <div className="colorant-notice">
+                  <strong>⚠ {missingLayouts.length} máy chưa có sơ đồ ống màu</strong>
+                  <div className="workspace-actions">
+                    {missingLayouts.map(({ machine, serial }) => (
+                      <button key={serial} type="button" className="btn btn-secondary btn-sm"
+                        aria-label={`Mở hồ sơ máy có số seri ${serial}`}
+                        onClick={() => onOpenMachineProfile(machine)}>{serial}</button>
+                    ))}
+                  </div>
+                </div>}
 
                 {isInactive && (
                   <div style={{ padding: '8px 10px', marginBottom: '10px', borderRadius: '7px', background: 'rgba(239,68,68,0.16)', border: '1px solid rgba(239,68,68,0.4)', color: '#fecaca', fontSize: '0.76rem', fontWeight: '700' }}>
@@ -778,7 +798,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                           <div>Kỹ thuật viên: {set.technician || 'Chưa phân công'}</div>
                           <div>Ghi chú: {set.notes || 'Không có'}</div>
                           {(replacementEvents || []).filter(event => event.setCode === set.setCode).length > 0 && <div><strong>Lịch sử thay thế:</strong> {(replacementEvents || []).filter(event => event.setCode === set.setCode).map(event => `${event.changedAt || '—'} ${event.action || ''}: ${event.oldDeviceId || '—'} → ${event.newDeviceId || '—'}`).join(' · ')}</div>}
-                          <ColorantSlots machine={set} dispensers={slotDispensers} editable={can('asset:edit') && canEditRegion(user, selectedNpp.region)} onSave={onSaveSlots} />
+                          {slotDispensers && <ColorantSlots machine={set} dispensers={slotDispensers} editable={can('asset:edit') && canEditRegion(user, selectedNpp.region)} onSave={onSaveSlots} />}
                           {set.setCode && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}><button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenMachineProfile?.(set)}>Mở hồ sơ bộ máy</button><button type="button" className="btn btn-primary btn-sm" onClick={() => onRequestWorkProgress?.(selectedNpp, set)}>Cập nhật tiến độ công việc</button></div>}
                         </div>
                       ))}
