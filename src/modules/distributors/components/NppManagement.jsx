@@ -1,5 +1,4 @@
 import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
-import { normalizeOptionalSerial } from '../../equipment/lib/deviceSerial.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
@@ -377,14 +376,10 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
           .map((npp) => {
           const linkedSets = systemSetsReady ? setsByNppId.get(String(npp.id)) || [] : [];
           const assignedSets = systemSetsReady ? linkedSets.filter(set => !['DA_THU_HOI', 'TRONG_KHO'].includes(set.status)) : [];
-          const missingLayouts = [];
-          for (const machine of assignedSets) {
-            if (!slotDispensers) break;
+          const hasMissingLayout = slotDispensers && assignedSets.some(machine => {
             const device = colorantDevice(machine, slotDispensers);
-            if (device && supportsColorantSlots(device.model) && !hasColorantLayout(device.colorantSlots)) {
-              missingLayouts.push({ machine, serial: normalizeOptionalSerial(device.serial) || device.id });
-            }
-          }
+            return device && supportsColorantSlots(device.model) && !hasColorantLayout(device.colorantSlots);
+          });
           const isWithdrawn = linkedSets.length > 0 && linkedSets.every(set => set.status === 'DA_THU_HOI');
           const isInactive = String(npp.status || '').toLowerCase().includes('ngưng') || isWithdrawn;
           return (
@@ -442,16 +437,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                   {missingNppFields(npp).length>0 && <small className="repair-missing-fields">⚠ Cần bổ sung: {missingNppFields(npp).join(' · ')}</small>}
                 </h3>
 
-                {missingLayouts.length > 0 && <div className="colorant-notice">
-                  <strong>⚠ {missingLayouts.length} máy chưa có sơ đồ ống màu</strong>
-                  <div className="workspace-actions">
-                    {missingLayouts.map(({ machine, serial }) => (
-                      <button key={serial} type="button" className="btn btn-secondary btn-sm"
-                        aria-label={`Mở hồ sơ máy ${serial}`}
-                        onClick={() => onOpenMachineProfile(machine)}>{serial}</button>
-                    ))}
-                  </div>
-                </div>}
+                {hasMissingLayout && <div className="colorant-notice">⚠ Máy chưa có sơ đồ ống màu</div>}
 
                 {isInactive && (
                   <div style={{ padding: '8px 10px', marginBottom: '10px', borderRadius: '7px', background: 'rgba(239,68,68,0.16)', border: '1px solid rgba(239,68,68,0.4)', color: '#fecaca', fontSize: '0.76rem', fontWeight: '700' }}>
@@ -520,53 +506,31 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
         })}
       </div>
 
-      {/* Pagination Footer */}
-      {(() => {
-        const totalCount = filteredNpps.length;
-        const totalPages = Math.ceil(totalCount / pageSize) || 1;
-        const startItem = totalCount === 0 ? 0 : nppPage.start + 1;
-        const endItem = nppPage.end;
+      <nav className="pagination-bar npp-pagination" aria-label="Phân trang nhà phân phối">
+        <div className="pagination-info">
+          <span>Hiển thị <strong>{filteredNpps.length ? nppPage.start + 1 : 0}–{nppPage.end}</strong> trong tổng số <strong>{filteredNpps.length}</strong> nhà phân phối</span>
+          <select
+            className="form-select"
+            aria-label="Số nhà phân phối mỗi trang"
+            value={pageSize}
+            onChange={e => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+          >
+            <option value={12}>12 NPP/trang</option>
+            <option value={24}>24 NPP/trang</option>
+            <option value={48}>48 NPP/trang</option>
+          </select>
+        </div>
 
-        return (
-          <div className="pagination-bar">
-            <div className="pagination-info">
-              Hiển thị <strong>{startItem}–{endItem}</strong> trong tổng số <strong>{totalCount}</strong> Nhà Phân Phối
-              <select 
-                className="form-select" 
-                value={pageSize} 
-                onChange={e => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                style={{ marginLeft: '12px', padding: '2px 8px', fontSize: '0.8rem', width: 'auto', display: 'inline-block' }}
-              >
-                <option value={12}>12 NPP/trang</option>
-                <option value={24}>24 NPP/trang</option>
-                <option value={48}>48 NPP/trang</option>
-              </select>
-            </div>
-
-            <div className="pagination-controls">
-              <button 
-                className="pagination-btn" 
-                disabled={nppPage.page <= 1}
-                onClick={() => setCurrentPage(Math.max(nppPage.page - 1, 1))}
-              >
-                ‹ Trang Trước
-              </button>
-              
-              <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--accent-cyan)', padding: '0 8px' }}>
-                Trang {nppPage.page} / {totalPages}
-              </span>
-
-              <button 
-                className="pagination-btn" 
-                disabled={nppPage.page >= totalPages}
-                onClick={() => setCurrentPage(Math.min(nppPage.page + 1, totalPages))}
-              >
-                Trang Sau ›
-              </button>
-            </div>
-          </div>
-        );
-      })()}
+        <div className="pagination-controls">
+          <button type="button" className="pagination-btn" disabled={nppPage.page <= 1} onClick={() => setCurrentPage(nppPage.page - 1)}>
+            ‹ Trang trước
+          </button>
+          <span className="npp-pagination-status" role="status">Trang {nppPage.page} / {nppPage.pages}</span>
+          <button type="button" className="pagination-btn" disabled={nppPage.page >= nppPage.pages} onClick={() => setCurrentPage(nppPage.page + 1)}>
+            Trang sau ›
+          </button>
+        </div>
+      </nav>
 
       {/* ADD / EDIT NPP MODAL */}
       {(showAddModal || editingNpp) && (
