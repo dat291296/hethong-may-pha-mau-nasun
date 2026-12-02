@@ -8,7 +8,8 @@ const limits = {
   supabase: 220 * 1024,
   assetManagement: 550 * 1024,
   excel: 1024 * 1024,
-  totalJavaScript: 2800 * 1024
+  documentPreview: 150 * 1024,
+  totalJavaScript: 2810 * 1024
 };
 
 const indexHtml = await readFile(join(distDir, 'index.html'), 'utf8');
@@ -42,7 +43,9 @@ enforce(supabase, limits.supabase, 'Supabase vendor chunk');
 enforce(assetManagement, limits.assetManagement, 'asset management lazy chunk');
 enforce(excel, limits.excel, 'ExcelJS lazy chunk');
 
-const totalJavaScript = [...fileSizes.values()].reduce((sum, bytes) => sum + bytes, 0);
+const documentPreview = requireChunk('DocumentPreview-');
+enforce(documentPreview, limits.documentPreview, 'document preview lazy chunk');
+const totalJavaScript = [...fileSizes].reduce((sum, [file, bytes]) => sum + (file === documentPreview ? 0 : bytes), 0);
 if (totalJavaScript > limits.totalJavaScript) {
   throw new Error(`Total JavaScript exceeds bundle budget: ${totalJavaScript} > ${limits.totalJavaScript} bytes`);
 }

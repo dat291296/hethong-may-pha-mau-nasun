@@ -31,21 +31,44 @@ export function resourceError(error) {
 }
 
 export const DOCUMENT_BUCKET = 'technical-documents';
-export const DOCUMENT_TYPES = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', txt: 'text/plain', csv: 'text/csv', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff' };
+export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
+export const DOCUMENT_TYPES = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
+  odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation', rtf: 'application/rtf',
+  dwg: 'image/vnd.dwg', dxf: 'image/vnd.dxf', txt: 'text/plain', csv: 'text/csv', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff' };
 export async function validateDocumentFile(file) {
-  const extension = file?.name?.split('.').pop().toLowerCase();
-  const mime = DOCUMENT_TYPES[extension];
-  if (!mime) throw new Error('Chỉ hỗ trợ DOCX, XLSX, PPTX, TXT, CSV, PDF, PNG, JPG, WEBP, GIF, BMP và TIFF.');
-  if (!file.size || file.size > 20 * 1024 * 1024) throw new Error('Dung lượng file phải từ 1 byte đến 20 MB.');
-  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const extension = /[.]([a-z0-9]+)$/i.exec(file?.name || '')?.[1].toLowerCase();
+  const mime = Object.hasOwn(DOCUMENT_TYPES, extension) ? DOCUMENT_TYPES[extension] : null;
+  if (!mime) throw new Error('Định dạng tệp này chưa được hỗ trợ.');
+  if (!file.size || file.size > DOCUMENT_MAX_BYTES) throw new Error('Dung lượng file phải từ 1 byte đến 20 MB.');
+  const bytes = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
   const matches = (...values) => values.every((value, index) => bytes[index] === value);
   const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
   const officePart = { docx: 'word/document.xml', xlsx: 'xl/workbook.xml', pptx: 'ppt/presentation.xml' }[extension];
-  if (officePart) {
+  const isOpenDocument = ['odt', 'ods', 'odp'].includes(extension);
+  if (officePart || isOpenDocument) {
     if (!matches(80, 75, 3, 4)) throw new Error('Tệp Office không đúng định dạng.');
     const { default: JSZip } = await import('jszip');
     const archive = await JSZip.loadAsync(await file.arrayBuffer());
+    if (isOpenDocument) {
+      if (!archive.file('content.xml') || !archive.file('mimetype') || !ascii(0, bytes.length).includes(mime)) {
+        throw new Error('Tệp OpenDocument không đúng định dạng.');
+      }
+      return { extension, mime };
+    }
     if (!archive.file(officePart) || !archive.file('[Content_Types].xml')) throw new Error('Nội dung tệp Office không khớp phần mở rộng.');
+    return { extension, mime };
+  }
+  if (['doc', 'xls', 'ppt', 'rtf', 'dwg', 'dxf'].includes(extension)) {
+    const header = ascii(0, bytes.length);
+    const compoundOffice = matches(208, 207, 17, 224, 161, 177, 26, 225);
+    const rtf = /^\{\\rtf[0-9]/.test(header);
+    const validDrawing = extension === 'dwg' ? /^AC10\d{2}/.test(header)
+      : header.startsWith('AutoCAD Binary DXF\r\n\x1a\x00') || /(?:^|[\r\n])\s*0[ \t]*\r?\n[ \t]*SECTION[ \t]*\r?\n/i.test(header);
+    if (!(extension === 'dwg' || extension === 'dxf' ? validDrawing
+      : extension === 'rtf' ? rtf : compoundOffice || (extension === 'doc' && rtf))) {
+      throw new Error('Nội dung tệp không khớp định dạng.');
+    }
     return { extension, mime };
   }
   if (extension === 'txt' || extension === 'csv') {

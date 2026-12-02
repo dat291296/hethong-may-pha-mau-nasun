@@ -126,3 +126,8 @@ Bộ chọn hãng xuất hiện ở Dashboard, Việc hôm nay và nhóm Đối 
 Trong hồ sơ nhà phân phối hoặc bộ máy, mở **Vị trí ống màu CCA** của máy chiết Satint A2, A2-100, Hero, D200 hoặc Hero 200 đã liên kết. Kỹ thuật viên đối chiếu số seri, nhập từng vị trí trong sơ đồ 16 ống, chọn mã màu, Không sử dụng hoặc Hỏng theo thực tế rồi lưu khi có mạng. Khi điều chuyển, sơ đồ đi theo máy chiết. Khi thay máy, hồ sơ hiển thị sơ đồ của máy mới theo seri. Thẻ nhà phân phối hiển thị số máy phù hợp chưa ghi nhận vị trí nào. Bấm vào số seri để mở hồ sơ của bộ máy tương ứng. Ống hỏng và ống không sử dụng có ký hiệu riêng. Mẫu màu trên màn hình chỉ dùng để nhận diện.
 
 Áp dụng migration 20261126000200_sixteen_colorant_slots.sql sau migration 20261126000100_dispenser_colorant_slots.sql và trước khi phát hành giao diện này. Máy cũ ban đầu chưa có sơ đồ.
+
+### Thu hồi thiết bị và tài liệu kỹ thuật
+
+- Trong **Cấp phát / Thu hồi**, chọn bộ máy tại NPP rồi chọn tài khoản kỹ thuật viên đang hoạt động trong miền đó. Tổng quan hiển thị lịch sử theo NPP, kể cả sau khi thiết bị đã về kho. Các lượt cũ dùng ngày ghi nhật ký khi thiếu ngày thu hồi.
+- Trong **Tài liệu & Bản vẽ**, bấm **Xem** để mở trực tiếp tệp đã lưu trong thư viện. Hỗ trợ Office, PDF, ảnh, TXT/CSV, OpenDocument, RTF và bản vẽ CAD 2D DWG/DXF với giới hạn 20 MB mỗi tệp. Cần kết nối để mở tệp. Tài liệu lưu bằng đường dẫn ngoài mở tại trang nguồn.

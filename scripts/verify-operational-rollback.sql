@@ -3,8 +3,11 @@ BEGIN;
 SET LOCAL statement_timeout='30s';
 DO $$
 DECLARE actor record; prefix text:='SYN-CHECK-'||replace(gen_random_uuid()::text,'-','');
- code text; op text; payload jsonb; first_result jsonb; replay jsonb; npp_a text; npp_b text; maintenance_id uuid; assembly_code text;
+ code text; op text; payload jsonb; first_result jsonb; replay jsonb; npp_a text; npp_b text; maintenance_id uuid; assembly_code text; technician_id uuid;
 BEGIN
+ SELECT p.id INTO technician_id FROM public.profiles p JOIN auth.users u ON u.id=p.id
+ WHERE u.raw_app_meta_data->>'nasun_rls_fixture'='true' AND p.is_active
+   AND p.role='technician' AND p.managed_region='Miền Bắc' ORDER BY p.id LIMIT 1;
  FOR actor IN SELECT DISTINCT ON(p.role) p.id,p.role FROM public.profiles p JOIN auth.users u ON u.id=p.id
  WHERE u.raw_app_meta_data->>'nasun_rls_fixture'='true' AND p.is_active AND p.role IN('admin','manager','qc','technician','viewer') ORDER BY p.role,p.created_at DESC LOOP
   code:=prefix||'-'||actor.role; npp_a:=code||'-A';npp_b:=code||'-B';
@@ -31,8 +34,8 @@ BEGIN
    PERFORM public.complete_machine_maintenance(maintenance_id,code,current_date,(current_date+365),'Synthetic maintenance','[]'::jsonb,false);
    PERFORM public.complete_machine_maintenance(maintenance_id,code,current_date,(current_date+365),'Synthetic maintenance','[]'::jsonb,false);
    PERFORM public.execute_equipment_workflow(gen_random_uuid()::text,'TRANSFER',jsonb_build_object('setCode',code,'newNppId',npp_b));
-   PERFORM public.execute_equipment_workflow(gen_random_uuid()::text,'WITHDRAW',jsonb_build_object('setCode',code,'reason','Synthetic test','warehouseRegion','Miền Bắc'));
-   IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=code AND npp_id IS NULL AND status='TRONG_KHO') THEN RAISE EXCEPTION 'WITHDRAW_FAILED';END IF;
+   PERFORM public.execute_equipment_workflow(gen_random_uuid()::text,'WITHDRAW',jsonb_build_object('setCode',code,'reason','Synthetic test','technicianId',technician_id,'warehouseRegion','Miền Bắc'));
+   IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=code AND npp_id IS NULL AND status IN ('TRONG_KHO','DA_THU_HOI')) THEN RAISE EXCEPTION 'WITHDRAW_FAILED';END IF;
    IF (SELECT count(*) FROM public.audit_logs WHERE set_code=code)<>4 THEN RAISE EXCEPTION 'AUDIT_DUPLICATED_OR_MISSING';END IF;
   END IF;
   IF actor.role='admin' THEN

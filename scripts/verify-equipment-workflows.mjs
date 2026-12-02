@@ -14,6 +14,9 @@ export async function verifyEquipmentWorkflows(service, env) {
   try {
     const inserted=await service.from('distributors').insert(distributorIds.map((id,index)=>({id,name:'Synthetic workflow verification',region:index===2?'Miền Nam':'Miền Bắc',status:'Đang hợp tác',brand:'Nasun'})));
     assert.ifError(inserted.error);
+    const technician = await service.from('profiles').select('id').eq('role','technician').eq('is_active',true)
+      .eq('managed_region','Miền Bắc').order('id').limit(1).single();
+    assert.ifError(technician.error);
     for (const role of ['admin','manager','technician','qc','viewer']) {
       const client=createClient(env.RLS_TEST_URL,env.RLS_TEST_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(url,options={})=>fetch(url,{...options,signal:AbortSignal.timeout(30000)})}});
       clients.push(client);
@@ -44,7 +47,7 @@ export async function verifyEquipmentWorkflows(service, env) {
 
       if(role!=='admin') assert.ok((await invoke('TRANSFER',{setCode:code,newNppId:distributorIds[2]})).error,'Cross-region transfer must fail');
       assert.ifError((await invoke('TRANSFER',{setCode:code,newNppId:distributorIds[1]})).error);
-      assert.ifError((await invoke('WITHDRAW',{setCode:code,reason:'Synthetic acceptance',warehouseRegion:'Miền Bắc'})).error);
+      assert.ifError((await invoke('WITHDRAW',{setCode:code,reason:'Synthetic acceptance',technicianId:technician.data.id,warehouseRegion:'Miền Bắc'})).error);
       const final=await service.from('system_sets').select('status,npp_id').eq('set_code',code).single();
       assert.ifError(final.error);assert.equal(final.data.status,'DA_THU_HOI');assert.equal(final.data.npp_id,null);
       const logs=await service.from('audit_logs').select('id',{count:'exact',head:true}).eq('set_code',code);

@@ -1,5 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { exavViewer } from '@exav/viewer/vite'
+import { DOCUMENT_PREVIEW_DIRECTORY, DOCUMENT_PREVIEW_FORMATS } from './src/modules/handbook/lib/documentPreviewFormats.js'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { validateSentryDsn } from './src/shared/diagnostics/remoteReporting.js'
@@ -11,7 +13,11 @@ export default defineConfig(({ mode }) => {
     ? validateSentryDsn(environment.VITE_SENTRY_DSN).origin : null
   let outputDirectory = 'dist'
   return {
-    plugins: [react(), {
+    plugins: [react(), exavViewer({
+      frameDir: DOCUMENT_PREVIEW_DIRECTORY,
+      formats: DOCUMENT_PREVIEW_FORMATS,
+      frameOrigin: environment.VITE_APP_PUBLIC_URL || 'https://kythuat.nasun.workers.dev',
+    }), {
       name: 'monitoring-csp',
       apply: 'build',
       configResolved(config) { outputDirectory = config.build.outDir },

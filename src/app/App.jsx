@@ -767,7 +767,6 @@ function AppWorkspace() {
       }
     } catch (err) {
       console.error(err);
-      alert('Lỗi thu hồi máy: ' + err.message);
       throw err;
     }
   };
@@ -1048,6 +1047,7 @@ function AppWorkspace() {
               inventoryReady={assetSummaryReady}
               repairsReady={repairsReady}
               fetchTicketDetails={fetchTicketDetails}
+              brand={brand}
               replacementEvents={brandData.replacementEvents}
               replacementHistoryError={replacementHistory.error}
               teamUsers={qcUsers}
@@ -1220,7 +1220,7 @@ function AppWorkspace() {
               {workflowResult && (
                 <div className="glass-panel" style={{ padding: '18px 20px', borderColor: 'rgba(16, 185, 129, 0.4)' }}>
                   <div style={{ color: 'var(--accent-emerald)', fontWeight: 800, marginBottom: '6px' }}>
-                    ✓ {workflowResult.mode === 'INSTALL' ? 'Đã cấp phát' : workflowResult.mode === 'WITHDRAW' ? 'Đã thu hồi' : 'Đã điều chuyển'} bộ máy {workflowResult.setCode}
+                    ✓ {workflowResult.mode === 'INSTALL' ? 'Đã cấp phát' : workflowResult.mode === 'WITHDRAW' ? (workflowResult.queued ? 'Đang chờ xác nhận thu hồi' : 'Đã thu hồi') : 'Đã điều chuyển'} bộ máy {workflowResult.setCode}
                   </div>
                   <div style={{ color: 'var(--text-main)', fontSize: '0.9rem' }}>
                     {workflowResult.mode === 'INSTALL' && <>Nhà phân phối nhận: <strong>{workflowResult.destinationNpp}</strong></>}

@@ -1,3 +1,4 @@
+import { DOCUMENT_PREVIEW_DIRECTORY } from '../src/modules/handbook/lib/documentPreviewFormats.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
@@ -53,7 +54,7 @@ test('installed application shell opens from verified cache without any network 
   const template = generator.slice(generator.indexOf('const serviceWorker = `') + 'const serviceWorker = '.length, generator.indexOf('\nawait writeFile(path.join(distDir, \'sw.js\')')).trim().replace(/;$/, '');
   const html = '<!doctype html><h1>Cached application</h1>';
   const hashes = { '/index.html': createHash('sha256').update(html).digest('hex') };
-  const worker = vm.runInNewContext(template, { cacheName: 'synthetic', coreFiles: [], assetHashes: hashes });
+  const worker = vm.runInNewContext(template, { cacheName: 'synthetic', coreFiles: [], assetHashes: hashes, previewPrefix: `/${DOCUMENT_PREVIEW_DIRECTORY}/` });
   for (const intact of [true, false]) {
     let onFetch, calls = 0;
     const response = new Response(intact ? html : 'tampered');
@@ -64,6 +65,11 @@ test('installed application shell opens from verified cache without any network 
       fetch: async () => { calls++; throw Error('offline'); },
     });
     let result;
+    onFetch({
+      request: { method: 'GET', mode: 'navigate', url: `https://offline.invalid/${DOCUMENT_PREVIEW_DIRECTORY}/index.html` },
+      respondWith: promise => { result = promise; },
+    });
+    assert.equal(result, undefined, 'sandboxed viewer navigation goes directly to the Worker');
     onFetch({ request: { method: 'GET', mode: 'navigate', url: 'https://offline.invalid/' }, respondWith: promise => { result = promise; } });
     const served = await result;
     if (intact) { assert.equal(await served.text(), html); assert.equal(calls, 0); }

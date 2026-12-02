@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { DOCUMENT_PREVIEW_DIRECTORY } from '../src/modules/handbook/lib/documentPreviewFormats.js';
 
 const distDir = path.resolve('dist');
 
@@ -32,7 +33,8 @@ const manifest = { schemaVersion: 1, revision, buildFingerprint, algorithm: 'SHA
 await writeFile(path.join(distDir, 'build-manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
 assetHashes['/build-manifest.json'] = await sha256File('/build-manifest.json');
 files = Array.from(new Set(['/index.html', '/', ...files, '/build-manifest.json']));
-const coreFiles = files.filter(file => !/\/assets\/(?:exceljs\.min|qr-scanner(?:\.min|-worker\.min))[^/]*\.js$/i.test(file));
+const previewPrefix = `/${DOCUMENT_PREVIEW_DIRECTORY}/`;
+const coreFiles = files.filter(file => !file.startsWith(previewPrefix) && !/\/assets\/(?:exceljs\.min|qr-scanner(?:\.min|-worker\.min))[^/]*\.js$/i.test(file));
 const cacheName = `nasun-offline-${buildFingerprint}`;
 
 const serviceWorker = `const CACHE_NAME = ${JSON.stringify(cacheName)};
@@ -116,7 +118,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith(${JSON.stringify(previewPrefix)})) return;
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
