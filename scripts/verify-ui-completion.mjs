@@ -93,12 +93,19 @@ try {
     await desktop();
     await page.getByRole('button',{name:/Lịch bảo trì 1 năm/}).first().click();
     await page.locator('.maintenanceschedule-screen').waitFor();
+    await page.getByRole('status').filter({hasText:/NPP còn máy chưa bảo trì trong năm/}).waitFor();
+    await page.getByRole('button',{name:'Tổng quan',exact:true}).first().click();
+    await page.locator('#repair-tracking-section + details.withdrawal-history:not([open])').waitFor();
+    await page.locator('details.withdrawal-history summary').click();
+    await page.getByRole('textbox',{name:'Tìm trong lịch sử thu hồi'}).waitFor();
+    await page.getByRole('button',{name:'Cấp phát / thu hồi',exact:true}).click();
+    await page.locator('.workflow-screen details.withdrawal-history[open]').waitFor();
     await page.context().setOffline(true);
     await page.getByRole('button',{name:'Nhà phân phối (NPP)',exact:true}).click();
     await page.locator('.nppmanagement-screen').waitFor();
     await page.context().setOffline(false);
     if(errors.length) throw Error('UI_RUNTIME_ERROR');
-    return {passed:true,synthetic:true,realBackendConnected:false,viewports,profileEditReturn:true,nppFeedback:true,repairFeedback:true,maintenance:true,offlineCachedNavigation:true,pageErrors:errors};
+    return {passed:true,synthetic:true,realBackendConnected:false,viewports,profileEditReturn:true,nppFeedback:true,repairFeedback:true,maintenance:true,withdrawalHistory:true,offlineCachedNavigation:true,pageErrors:errors};
   }`;
   // File input avoids Windows npm/shell rewriting multiline JavaScript quotes.
   const browserFile = resolve(output, 'browser-check.js');

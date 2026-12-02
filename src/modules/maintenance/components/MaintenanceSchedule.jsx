@@ -3,6 +3,7 @@ import { DataLoadingState, EmptyState } from '../../../shared/components/DataSta
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import WorkspaceFilterBar from '../../../shared/components/WorkspaceFilterBar.jsx';
 import { matchesSearch, matchesDateRange, uniqueOptions, REGIONS, canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
+import { normalizeRegion } from '../../../shared/workspace/regions.js';
 import { useAuth } from '../../../shared/context/AuthContext.jsx';
 import { useWorkspaceState, useWorkspaceScroll } from '../../../shared/hooks/useWorkspaceState.js';
 import { resolveMachine } from '../../equipment/lib/machineWorkspace';
@@ -26,22 +27,7 @@ import {
 import { formatDateVN, calendarDaysUntil } from '../../../shared/utils/dateUtils.js';
 import { getSystemSetMissingFields } from '../../equipment/utils/systemSetValidation.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
-
-const MAINTENANCE_REGIONS = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
-
-function normalizeRegion(region = '') {
-  const value = String(region).toLowerCase();
-  if (value.includes('bắc') || value === 'mb') return 'Miền Bắc';
-  if (value.includes('trung') || value === 'mt') return 'Miền Trung';
-  if (value.includes('nam') || value === 'mn') return 'Miền Nam';
-  return 'Chưa xác định';
-}
-
-function isDateInYear(value, year) {
-  if (!value) return false;
-  const date = new Date(value);
-  return !Number.isNaN(date.getTime()) && date.getFullYear() === year;
-}
+import { annualMaintenancePlan, countMaintenanceNpps } from '../lib/annualMaintenance.js';
 
 export default function MaintenanceSchedule({ loading = false, onReturnToProfile, globalSearch = '', initialFilter = 'ALL', systemSets, onCompleteMaintenance, onUpdateSystemSet, onDeleteSystemSet }) {
   const { user } = useAuth();
@@ -106,43 +92,12 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
   const maintenanceYears = useMemo(() => Array.from({ length: 16 }, (_, index) => 2025 + index), []);
   const [selectedYear, setSelectedYear] = useState(currentYear);
 
-  const annualRegionPlan = useMemo(() => {
-    const eligibleSets = systemSets.filter(set =>
-      (set.status === 'DA_LAP_DAT' || set.status === 'BAO_THUONG_BAO_TRI') &&
-      set.nppName && !String(set.nppName).includes('Kho Tổng')
-    );
-
-    return MAINTENANCE_REGIONS.map(region => {
-      const sets = eligibleSets.filter(set => normalizeRegion(set.region) === region);
-      const maintained = sets.filter(set => isDateInYear(set.lastMaintenanceDate || set.last_maintenance_date, selectedYear));
-      const pending = sets
-        .filter(set => !isDateInYear(set.lastMaintenanceDate || set.last_maintenance_date, selectedYear))
-        .sort((a, b) => {
-          const aTime = a.nextMaintenanceDue ? new Date(a.nextMaintenanceDue).getTime() : 0;
-          const bTime = b.nextMaintenanceDue ? new Date(b.nextMaintenanceDue).getTime() : 0;
-          if (aTime !== bTime) return aTime - bTime;
-          return naturalSortCode(a, b, 'setCode');
-        });
-      return {
-        region,
-        total: sets.length,
-        maintained,
-        pending,
-        progress: sets.length > 0 ? Math.round((maintained.length / sets.length) * 100) : 0
-      };
-    });
-  }, [systemSets, selectedYear]);
+  const annualRegionPlan = useMemo(() => annualMaintenancePlan(systemSets, selectedYear), [systemSets, selectedYear]);
 
   const pendingAnnualWork = useMemo(() => annualRegionPlan
-    .flatMap(group => group.pending.map(set => ({ ...set, normalizedRegion: group.region })))
-    .filter(set => regionWorkFilter === 'ALL' || set.normalizedRegion === regionWorkFilter)
-    .sort((a, b) => {
-      const regionDelta = MAINTENANCE_REGIONS.indexOf(a.normalizedRegion) - MAINTENANCE_REGIONS.indexOf(b.normalizedRegion);
-      if (regionDelta !== 0) return regionDelta;
-      const aTime = a.nextMaintenanceDue ? new Date(a.nextMaintenanceDue).getTime() : 0;
-      const bTime = b.nextMaintenanceDue ? new Date(b.nextMaintenanceDue).getTime() : 0;
-      return aTime !== bTime ? aTime - bTime : naturalSortCode(a, b, 'setCode');
-    }), [annualRegionPlan, regionWorkFilter]);
+    .filter(group => regionWorkFilter === 'ALL' || group.region === regionWorkFilter)
+    .flatMap(group => group.pending.map(set => ({ ...set, normalizedRegion: group.region }))),
+  [annualRegionPlan, regionWorkFilter]);
 
   const processedSets = useMemo(() => {
     return systemSets.map(set => {
@@ -274,7 +229,10 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
           <div>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--accent-cyan)', margin: 0 }}>🗺️ Kế Hoạch Công Tác Bảo Trì Năm {selectedYear}</h3>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>Theo dõi NPP đã bảo trì và danh sách cần đi công tác theo ba miền.</p>
+            <p role="status" style={{ fontSize: '0.9rem', margin: '6px 0 0' }}>
+              <strong>{countMaintenanceNpps(pendingAnnualWork).toLocaleString('vi-VN')} NPP</strong> còn máy chưa bảo trì trong năm
+              {regionWorkFilter !== 'ALL' && ` · ${regionWorkFilter}`}
+            </p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><label htmlFor="maintenance-year" style={{ color: 'var(--text-muted)', fontSize: '.82rem' }}>Năm</label><select id="maintenance-year" className="form-select" aria-label="Chọn năm bảo trì" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>{maintenanceYears.map(year => <option key={year} value={year}>{year}</option>)}</select><button className={`btn btn-sm ${regionWorkFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setRegionWorkFilter('ALL')}>Cả 3 miền</button></div>
         </div>
@@ -293,15 +251,15 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
                   <div style={{ width: `${group.progress}%`, height: '100%', background: color }} />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.78rem' }}>
-                  <div style={{ padding: '8px', borderRadius: '7px', background: 'rgba(16,185,129,0.10)' }}><span style={{ color: 'var(--text-muted)' }}>Đã bảo trì</span><div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#34d399' }}>{group.maintained.length}/{group.total}</div></div>
-                  <div style={{ padding: '8px', borderRadius: '7px', background: 'rgba(244,63,94,0.10)' }}><span style={{ color: 'var(--text-muted)' }}>Chưa bảo trì</span><div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#fb7185' }}>{group.pending.length}</div></div>
+                  <div style={{ padding: '8px', borderRadius: '7px', background: 'rgba(16,185,129,0.10)' }}><span style={{ color: 'var(--text-muted)' }}>Bộ máy đã bảo trì</span><div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#34d399' }}>{group.maintained.length}/{group.total}</div></div>
+                  <div style={{ padding: '8px', borderRadius: '7px', background: 'rgba(244,63,94,0.10)' }}><span style={{ color: 'var(--text-muted)' }}>NPP còn máy chưa bảo trì</span><div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#fb7185' }}>{countMaintenanceNpps(group.pending)}</div></div>
                 </div>
                 <details onClick={event => event.stopPropagation()} style={{ marginTop: '10px', fontSize: '0.75rem' }}>
-                  <summary style={{ cursor: 'pointer', color: '#34d399', fontWeight: '700' }}>NPP đã bảo trì ({group.maintained.length})</summary>
+                  <summary style={{ cursor: 'pointer', color: '#34d399', fontWeight: '700' }}>Bộ máy đã bảo trì ({group.maintained.length})</summary>
                   <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.maintained.length === 0 ? 'Chưa có' : group.maintained.map(set => <div key={set.setCode}>✓ {set.nppName} — {formatDateVN(set.lastMaintenanceDate)}</div>)}</div>
                 </details>
                 <details onClick={event => event.stopPropagation()} style={{ marginTop: '6px', fontSize: '0.75rem' }}>
-                  <summary style={{ cursor: 'pointer', color: '#fb7185', fontWeight: '700' }}>NPP cần đi bảo trì ({group.pending.length})</summary>
+                  <summary style={{ cursor: 'pointer', color: '#fb7185', fontWeight: '700' }}>Bộ máy cần đi bảo trì ({group.pending.length})</summary>
                   <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.pending.length === 0 ? 'Đã hoàn thành khu vực' : group.pending.map(set => <div key={set.setCode}>• {set.nppName} [{set.setCode}]</div>)}</div>
                 </details>
               </div>

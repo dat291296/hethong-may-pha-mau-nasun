@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
 import TeamWorkPanel from '../../fieldwork/components/TeamWorkPanel';
-import DashboardWithdrawals from './DashboardWithdrawals.jsx';
+import WithdrawalHistory from '../../workflows/components/WithdrawalHistory.jsx';
 import './dashboard.css';
 
 const DashboardCharts = lazy(() => import('./DashboardCharts.jsx'));
@@ -51,6 +51,7 @@ export default function Dashboard({
   repairsReady = true,
   fetchTicketDetails,
   brand = 'ALL',
+  withdrawalHistory,
   replacementEvents=[],replacementHistoryError='',
   teamUsers = [],
   systemSets: allSystemSets = [],
@@ -301,8 +302,6 @@ export default function Dashboard({
           {machinesReady && regionalCounts.map(region => <div className="erp-region" key={region.name}><div><span>{region.name}</span><strong>{region.count} <small>bộ máy</small></strong></div><progress aria-label={`Số bộ máy ${region.name}`} value={region.count} max={Math.max(1, ...regionalCounts.map(item => item.count))} /></div>)}
         </div>
       </section>}
-
-      <DashboardWithdrawals brand={brand} region={workspaceRegion} period={period} />
 
       {/* Stat Cards Overview */}
 
@@ -1158,6 +1157,9 @@ export default function Dashboard({
 
       </div>}
       </details>}
+
+      <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion}
+        period={period} initiallyOpen={false} />
 
       {/* DETAIL MODAL: NPP REPAIR & REPLACEMENT HISTORY */}
       {selectedNppHistory && (

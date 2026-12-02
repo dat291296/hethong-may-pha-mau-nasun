@@ -152,11 +152,3 @@
 .erp-heading-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .dashboard-table-content { padding-top:12px; min-width:0; }
 @media(max-width:600px) { .erp-heading-actions { width:100%; } }
-.dashboard-withdrawals { padding: 20px; display: grid; gap: 12px; }
-.dashboard-withdrawals .form-input { max-width: 480px; }
-.dashboard-withdrawals p { color: var(--text-muted); }
-.dashboard-withdrawal-list { list-style: none; margin: 0; padding: 0; }
-.dashboard-withdrawal-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
-.dashboard-withdrawal-list li > div { min-width: 0; overflow-wrap: anywhere; }
-.dashboard-withdrawal-list li small { display: block; color: var(--text-muted); margin-top: 4px; }
-.dashboard-withdrawals > button { justify-self: start; }
