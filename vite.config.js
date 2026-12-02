@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { exavViewer } from '@exav/viewer/vite'
+import { prepareDocumentViewer } from './scripts/prepare-document-viewer.mjs'
 import { DOCUMENT_PREVIEW_DIRECTORY, DOCUMENT_PREVIEW_FORMATS } from './src/modules/handbook/lib/documentPreviewFormats.js'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -22,6 +23,7 @@ export default defineConfig(({ mode }) => {
       apply: 'build',
       configResolved(config) { outputDirectory = config.build.outDir },
       async closeBundle() {
+        await prepareDocumentViewer(outputDirectory)
         if (!monitoringOrigin) return
         const file = join(outputDirectory, '_headers')
         const content = await readFile(file, 'utf8')
