@@ -33,6 +33,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
+      RELEASE_SHA: ${{ github.sha }}
+      GITHUB_TOKEN: ${{ github.token }}
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PRODUCTION_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
       BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
@@ -71,8 +73,10 @@ jobs:
           path: release-before.dump.enc
           retention-days: 30
           if-no-files-found: error
-      - name: Apply production schema
-        run: node scripts/apply-withdrawal-document-preview.mjs
+      - name: Verify the current main revision and apply production schema
+        run: |
+          node scripts/verify-release-revision.mjs
+          node scripts/apply-withdrawal-document-preview.mjs
       - name: Check effective production authorization
         run: node scripts/verify-production-authorization.mjs
       - name: Remove plaintext backup

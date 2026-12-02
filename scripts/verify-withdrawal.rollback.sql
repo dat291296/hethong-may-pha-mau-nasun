@@ -55,10 +55,12 @@ BEGIN
       'session_id',sid,'aal','aal1','exp',extract(epoch from now()+interval '1 hour')::bigint)::text,true);
   END IF;
   PERFORM public.execute_equipment_workflow(prefix,'WITHDRAW',payload);
-  IF to_regprocedure('public.list_dashboard_withdrawals()') IS NOT NULL AND NOT EXISTS(
-    SELECT 1 FROM public.list_dashboard_withdrawals() w WHERE w.npp_id=prefix AND w.set_code=prefix
-     AND w.region='Miền Trung' AND w.technician='Synthetic Central technician'
-  ) THEN RAISE EXCEPTION 'WITHDRAWAL_HISTORY_LOST'; END IF;
+  IF to_regprocedure('public.list_dashboard_withdrawals()') IS NOT NULL THEN
+    IF NOT EXISTS(
+      SELECT 1 FROM public.list_dashboard_withdrawals() w WHERE w.npp_id=prefix AND w.set_code=prefix
+        AND w.region='Miền Trung' AND w.technician='Synthetic Central technician'
+    ) THEN RAISE EXCEPTION 'WITHDRAWAL_HISTORY_LOST'; END IF;
+  END IF;
   IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=prefix AND npp_id IS NULL AND status='DA_THU_HOI' AND dispenser_id IS NULL AND mixer_id IS NULL AND computer_id IS NULL AND printer_id IS NULL AND dispenser_serial='SYN-SERIAL') THEN RAISE EXCEPTION 'PARENT_RELEASE_FAILED'; END IF;
   FOR item IN SELECT unnest(ARRAY['dispensers','mixers','computers','printers']) tbl LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE id=$1 AND set_code IS NULL AND is_assigned=false',item.tbl) INTO total USING prefix;
