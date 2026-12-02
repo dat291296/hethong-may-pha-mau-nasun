@@ -24,7 +24,8 @@ function delay(milliseconds) {
 }
 
 async function request(pathname) {
-  const url = new URL(pathname, baseUrl);
+  const encodedPath = pathname.split('/').map(segment => encodeURIComponent(segment)).join('/');
+  const url = new URL(encodedPath, baseUrl);
   url.searchParams.set('healthcheck', Date.now().toString(36));
   return fetch(url, {
     cache: 'no-store',
