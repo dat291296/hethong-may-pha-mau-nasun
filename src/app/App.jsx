@@ -41,8 +41,10 @@ import AppSettings from '../shared/components/AppSettings.jsx';
 import { useAuditLogs } from '../modules/audit/hooks/useAuditLogs.js';
 import { useLockedMonths } from '../modules/users/hooks/useLockedMonths.js';
 import { useTintingLogs } from '../modules/workflows/hooks/useTintingLogs.js';
+import { useWithdrawalHistory } from '../modules/workflows/hooks/useWithdrawalHistory.js';
 
 const Dashboard = lazy(() => import('../modules/dashboard/components/Dashboard'));
+const WithdrawalHistory = lazy(() => import('../modules/workflows/components/WithdrawalHistory.jsx'));
 const NppManagement = lazy(() => import('../modules/distributors/components/NppManagement'));
 const AssetManagement = lazy(() => import('../modules/equipment/components/AssetManagement'));
 const MaintenanceSchedule = lazy(() => import('../modules/maintenance/components/MaintenanceSchedule'));
@@ -224,6 +226,7 @@ function AppWorkspace() {
   const { auditLogs, setAuditLogs, addAuditLog, importAuditLogs, refetch: refetchAuditLogs } = useAuditLogs({ enabled: ['auditLogs', 'dashboard'].includes(activeTab) });
   const { lockedMonths, lockMonth, unlockMonth, isDateLocked, loading: lockLoading, error: lockError, refetch: refetchLockedMonths } = useLockedMonths();
   const { tintingLogs, importLogs, refetch: refetchTintingLogs } = useTintingLogs({ enabled: activeTab === 'workflows' });
+  const withdrawalHistory = useWithdrawalHistory(user.id, ['dashboard', 'workflows'].includes(activeTab));
 
   const recordQrAudit = useCallback(async payload => {
     const type = payload.p_result === 'denied' ? 'TRA CỨU QR BỊ TỪ CHỐI' : 'TRA CỨU QR';
@@ -763,6 +766,7 @@ function AppWorkspace() {
           await Promise.allSettled([refetchAssets(), refetchNpps(), refetchAuditLogs()]);
         }
         setWorkflowResult({ mode: 'WITHDRAW', setCode: data.setCode, sourceNpp: workflowData.sourceNppName || targetSet?.nppName || 'NPP', destinationNpp: `Tự do trong kho - ${warehouseRegion}`, queued: Boolean(transaction.queued) });
+        if (!transaction.queued) withdrawalHistory.refresh();
         return;
       }
     } catch (err) {
@@ -1048,6 +1052,7 @@ function AppWorkspace() {
               repairsReady={repairsReady}
               fetchTicketDetails={fetchTicketDetails}
               brand={brand}
+              withdrawalHistory={withdrawalHistory}
               replacementEvents={brandData.replacementEvents}
               replacementHistoryError={replacementHistory.error}
               teamUsers={qcUsers}
@@ -1237,6 +1242,7 @@ function AppWorkspace() {
                   </div>
                 </div>
               )}
+              <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} />
             </div>
           )}
 

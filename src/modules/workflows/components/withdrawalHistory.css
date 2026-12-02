@@ -1,0 +1,16 @@
+.withdrawal-history { padding: 2px 16px; min-width: 0; }
+.withdrawal-history > summary { min-height: 44px; padding: 12px 0; color: var(--text-main); cursor: pointer; font-weight: 700; }
+.withdrawal-history > summary::marker { color: var(--accent-cyan); }
+.withdrawal-history > summary span { color: var(--text-muted); font-size: .85rem; font-weight: 500; }
+.withdrawal-history > summary:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+.withdrawal-history-content { display: grid; gap: 12px; padding: 0 0 14px; }
+.withdrawal-history-content .form-input { max-width: 480px; }
+.withdrawal-history-content p { color: var(--text-muted); }
+.withdrawal-history-list { list-style: none; margin: 0; padding: 0; }
+.withdrawal-history-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.withdrawal-history-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.withdrawal-history-list li small { display: block; color: var(--text-muted); margin-top: 4px; }
+.withdrawal-history-content > button { justify-self: start; min-height: 44px; }
+@media (max-width: 500px) {
+  .withdrawal-history { padding-inline: 12px; }
+}

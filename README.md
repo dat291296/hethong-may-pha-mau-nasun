@@ -129,5 +129,6 @@ Trong hồ sơ nhà phân phối hoặc bộ máy, mở **Vị trí ống màu C
 
 ### Thu hồi thiết bị và tài liệu kỹ thuật
 
-- Trong **Cấp phát / Thu hồi**, chọn bộ máy tại NPP rồi chọn tài khoản kỹ thuật viên đang hoạt động trong miền đó. Tổng quan hiển thị lịch sử theo NPP, kể cả sau khi thiết bị đã về kho. Các lượt cũ dùng ngày ghi nhật ký khi thiếu ngày thu hồi.
+- Trong **Cấp phát / Thu hồi**, chọn bộ máy tại NPP rồi chọn tài khoản kỹ thuật viên đang hoạt động trong miền đó. Lịch sử thu hồi lọc theo hãng và miền, kể cả sau khi thiết bị đã về kho. Mục này cũng có ở cuối **Tổng quan**, bên dưới lịch sử sửa chữa và đổi trả. Các lượt cũ dùng ngày ghi nhật ký khi thiếu ngày thu hồi.
+- **Lịch bảo trì** đếm mỗi NPP một lần nếu còn ít nhất một bộ máy đang lắp chưa được ghi nhận bảo trì trong năm đang xem.
 - Trong **Tài liệu & Bản vẽ**, bấm **Xem** để mở trực tiếp tệp đã lưu trong thư viện. Hỗ trợ Office, PDF, ảnh, TXT/CSV, OpenDocument, RTF và bản vẽ CAD 2D DWG/DXF với giới hạn 20 MB mỗi tệp. Cần kết nối để mở tệp. Tài liệu lưu bằng đường dẫn ngoài mở tại trang nguồn.
