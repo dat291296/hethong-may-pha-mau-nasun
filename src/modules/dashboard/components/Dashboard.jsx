@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
 import TeamWorkPanel from '../../fieldwork/components/TeamWorkPanel';
+import DashboardWithdrawals from './DashboardWithdrawals.jsx';
 import './dashboard.css';
 
 const DashboardCharts = lazy(() => import('./DashboardCharts.jsx'));
@@ -49,6 +50,7 @@ export default function Dashboard({
   inventoryReady = true,
   repairsReady = true,
   fetchTicketDetails,
+  brand = 'ALL',
   replacementEvents=[],replacementHistoryError='',
   teamUsers = [],
   systemSets: allSystemSets = [],
@@ -280,7 +282,7 @@ export default function Dashboard({
           <details className="dashboard-period-help">
             <summary>Cách tính</summary>
             <div>
-              <p>Bộ máy theo ngày lắp đặt. Phiếu sửa chữa và xuất đổi theo ngày ghi nhận. NPP và thiết bị theo bộ máy đã lọc.</p>
+              <p>Bộ máy theo ngày lắp đặt. Phiếu sửa chữa và xuất đổi theo ngày ghi nhận. NPP và thiết bị theo bộ máy đã lọc. Lịch sử thu hồi theo ngày thu hồi hoặc ngày ghi nhật ký cho dữ liệu cũ.</p>
               <p>Trạng thái máy là hiện tại, không phải tồn kho lịch sử. Bộ máy thiếu ngày lắp không tính trong kỳ; chọn “Tất cả” để xem đầy đủ.</p>
             </div>
           </details>
@@ -299,6 +301,8 @@ export default function Dashboard({
           {machinesReady && regionalCounts.map(region => <div className="erp-region" key={region.name}><div><span>{region.name}</span><strong>{region.count} <small>bộ máy</small></strong></div><progress aria-label={`Số bộ máy ${region.name}`} value={region.count} max={Math.max(1, ...regionalCounts.map(item => item.count))} /></div>)}
         </div>
       </section>}
+
+      <DashboardWithdrawals brand={brand} region={workspaceRegion} period={period} />
 
       {/* Stat Cards Overview */}
 

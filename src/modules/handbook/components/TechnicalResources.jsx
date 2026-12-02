@@ -1,12 +1,14 @@
 import { fetchAllRows } from '../../../shared/data-access/paginatedQuery.js';
 import { matchesDocumentModel } from '../../equipment/lib/machineWorkspace';
-import React, { useEffect, useRef, useState } from 'react';
-import { FileText, ExternalLink, Upload, Trash2 } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Eye, FileText, ExternalLink, Upload, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { supabase, safeQuery } from '../../../shared/data-access/supabase';
-import { DOCUMENT_BUCKET, resourceError, validateDocumentFile, validateDocumentUrl } from '../lib/technicalResources';
+import { DOCUMENT_BUCKET, DOCUMENT_TYPES, resourceError, validateDocumentFile, validateDocumentUrl } from '../lib/technicalResources';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 import './technicalResources.css';
+const DocumentPreview = lazy(() => import('./DocumentPreview.jsx'));
+const acceptedExtensions = Object.keys(DOCUMENT_TYPES).map(extension => '.' + extension).join(',');
 const fields = 'id,title,category,machine_model,url,storage_path,file_name,file_size,created_at';
 export default function TechnicalResources({ machineModel = '', modelOptions = [] }) {
   const { user, role } = useAuth();
@@ -20,6 +22,7 @@ export default function TechnicalResources({ machineModel = '', modelOptions = [
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [modelFilter, setModelFilter] = useState('ALL');
   useEffect(()=>{setVisibleCount(25);},[search,categoryFilter,modelFilter,machineModel]);
+  const [preview, setPreview] = useState(null);
   const [form, setForm] = useState(null);
   const [file, setFile] = useState(null);
   const uploadFormRef = useRef(null);
@@ -31,7 +34,7 @@ export default function TechnicalResources({ machineModel = '', modelOptions = [
   }, [uploadFormOpen]);
   useEffect(() => {
     let cancelled = false;
-    setDocuments([]);setError('');setLoading(false);
+    setDocuments([]);setError('');setLoading(false);setPreview(null);
     if (!supabase || !user?.id) return;
     setLoading(true);
     fetchAllRows(sb=>sb.from('technical_documents').select(fields).order('id'),safeQuery,'technicalDocuments').then(({ data, error: fetchError }) => {
@@ -83,20 +86,9 @@ export default function TechnicalResources({ machineModel = '', modelOptions = [
       setError(resourceError(err));
     } finally { setBusy(false); }
   }
-  async function open(document) {
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
-    try {
-      let url = document.url;
-      if (document.storage_path) {
-        const { data, error: linkError } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUrl(document.storage_path, 60);
-        if (linkError) throw linkError;
-        url = data.signedUrl;
-      }
-      url = validateDocumentUrl(url);
-      if (!tab) throw new Error('Cho phép popup để mở tài liệu.');
-      tab.location.href = url;
-    } catch (err) { tab?.close(); setError(resourceError(err)); }
+  function openExternal(document) {
+    try { window.open(validateDocumentUrl(document.url), '_blank', 'noopener,noreferrer'); }
+    catch (err) { setError(resourceError(err)); }
   }
   async function remove(document) {
     if (!canEdit || busy || !await confirmAction(`Xóa "${document.title}" khỏi thư viện?`, { title: 'Xác nhận xóa tài liệu', confirmLabel: 'Xóa tài liệu', danger: true })) return;
@@ -116,7 +108,7 @@ export default function TechnicalResources({ machineModel = '', modelOptions = [
   const filteredDocuments = documents.filter(item => (categoryFilter === 'ALL' || item.category === categoryFilter) && (modelFilter === 'ALL' || (modelFilter === 'COMMON' ? !item.machine_model : item.machine_model === modelFilter))).filter(item => (!machineModel || matchesDocumentModel(item.machine_model, machineModel))).filter(item => `${item.title} ${item.machine_model}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
   return <section className="technical-resources glass-panel resource-panel" aria-label="Tài liệu và bản vẽ">
     <div className="resource-heading"><h3><FileText size={20} /> Tài liệu & Bản vẽ</h3>{canEdit && <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => { setFile(null); setForm({ title: '', category: 'Tài liệu', machine_model: machineModel }); }}><Upload size={16} /> Tải file lên</button>}</div>
-    <p className="resource-muted">DOCX, XLSX, PPTX, TXT, CSV, PDF, PNG, JPG, WEBP, GIF, BMP, TIFF · Tối đa 20 MB/file.</p>
+    <p className="resource-muted">Xem trong app các tệp Word, Excel, PowerPoint, PDF, ảnh, TXT, CSV, OpenDocument, RTF và bản vẽ DWG/DXF · Tối đa 20 MB/tệp.</p>
     {error && <p role="alert" className="resource-error">{error}</p>}
     {!supabase && <p className="resource-muted">Cần kết nối Supabase để tải và xem tài liệu thật.</p>}
     {loading && <p role="status">Đang tải tài liệu...</p>}
@@ -126,14 +118,19 @@ export default function TechnicalResources({ machineModel = '', modelOptions = [
       <label>Tên tài liệu<input className="form-input" required maxLength={160} disabled={busy} value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label>
       <label>Phân loại<select className="form-select" disabled={busy} value={form.category} onChange={event => setForm({ ...form, category: event.target.value })}><option>Tài liệu</option><option>Bản vẽ</option></select></label>
       <label>Dòng máy<input list="document-model-options" className="form-input" maxLength={120} disabled={busy} value={form.machine_model} onChange={event => setForm({ ...form, machine_model: event.target.value })} /></label>
-      <datalist id="document-model-options">{modelOptions.map(model => <option key={model} value={model} />)}</datalist>{!form.id && <label>Tệp tài liệu<input type="file" required disabled={busy} accept=".docx,.xlsx,.pptx,.txt,.csv,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff" onChange={event => setFile(event.target.files?.[0] || null)} /></label>}
+      <datalist id="document-model-options">{modelOptions.map(model => <option key={model} value={model} />)}</datalist>{!form.id && <label>Tệp tài liệu<input type="file" required disabled={busy} accept={acceptedExtensions} onChange={event => setFile(event.target.files?.[0] || null)} /></label>}
       <p role="status">{form.id ? 'Đang sửa thông tin tài liệu.' : file ? 'Đã chọn: ' + file.name : 'Chưa chọn file.'}</p><div className="resource-actions"><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang tải...' : 'Lưu tài liệu'}</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setForm(null)}>Hủy</button></div>
     </form>}
     {!loading && !documents.length && <p className="resource-muted">Chưa có tài liệu. Admin và kỹ thuật viên có thể tải tệp tài liệu bản vẽ lên.</p>}
-    {filteredDocuments.slice(0,visibleCount).map(document => <div className="resource-row" key={document.id}><FileText size={22} /><div className="resource-content"><strong>{document.title}</strong><small>{document.category}{document.machine_model && ` · ${document.machine_model}`}</small>{document.file_name && <small>{document.file_name} · {(document.file_size / 1048576).toFixed(2)} MB</small>}</div><button className="btn btn-secondary btn-sm" onClick={() => open(document)}><ExternalLink size={16} /> Mở</button>{canEdit && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setFile(null); setForm({...document}); }}>Sửa</button>}{canEdit && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => remove(document)} aria-label={`Xóa ${document.title}`}><Trash2 size={16} /></button>}</div>)}
+    {filteredDocuments.slice(0,visibleCount).map(document => <div className="resource-row" key={document.id}><FileText size={22} /><div className="resource-content"><strong>{document.title}</strong><small>{document.category}{document.machine_model && ` · ${document.machine_model}`}</small>{document.file_name && <small>{document.file_name} · {(document.file_size / 1048576).toFixed(2)} MB</small>}</div>{document.storage_path
+      ? <button className="btn btn-secondary btn-sm" onClick={() => setPreview(document)}><Eye size={16} /> Xem</button>
+      : <button className="btn btn-secondary btn-sm" onClick={() => openExternal(document)}><ExternalLink size={16} /> Mở liên kết</button>}{canEdit && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setFile(null); setForm({...document}); }}>Sửa</button>}{canEdit && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => remove(document)} aria-label={`Xóa ${document.title}`}><Trash2 size={16} /></button>}</div>)}
     {!loading && documents.length > 0 && !filteredDocuments.length && <p className="resource-muted">Không có tài liệu phù hợp bộ lọc.</p>}
     {filteredDocuments.length > visibleCount && <button className="btn btn-secondary" onClick={()=>setVisibleCount(value=>value+25)}>Xem thêm tài liệu</button>}
 
+    {preview && <Suspense fallback={<p role="status" className="resource-muted">Đang mở trình xem…</p>}>
+      <DocumentPreview key={preview.id} document={preview} onClose={() => setPreview(null)} />
+    </Suspense>}
   </section>;
 }
 

@@ -19,6 +19,16 @@ test('uploads check file signatures rather than trusting file extension or MIME'
   await assert.rejects(validateDocumentFile({ name: 'big.pdf', size: 20971521 }));
 });
 
+test('CAD and RTF uploads accept supported signatures and reject mismatched files', async () => {
+  const file = (name, content) => Object.assign(new Blob([content]), { name });
+  assert.equal((await validateDocumentFile(file('part.DWG', 'AC1032 contents'))).mime, 'image/vnd.dwg');
+  assert.equal((await validateDocumentFile(file('part.dxf', '  0\r\nSECTION\r\n  2\r\nHEADER\r\n'))).mime, 'image/vnd.dxf');
+  assert.equal((await validateDocumentFile(file('manual.rtf', '{\\rtf1 manual}'))).mime, 'application/rtf');
+  await assert.rejects(validateDocumentFile(file('part.dwg', '%PDF-1.7')));
+  await assert.rejects(validateDocumentFile(file('part.dxf', 'generic text')));
+  await assert.rejects(validateDocumentFile(file('manual.rtf', '{text}')));
+});
+
 test('contact input supports removing phone numbers and validates phone syntax', () => {
   assert.equal(validateContactPhone(''), '');
   assert.equal(validateContactPhone(' +84 901-234-567 '), '+84 901-234-567');
