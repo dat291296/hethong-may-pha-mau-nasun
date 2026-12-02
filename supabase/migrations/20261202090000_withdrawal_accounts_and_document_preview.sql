@@ -216,14 +216,17 @@ RETURNS TABLE(id text, npp_id text, npp_name text, set_code text, withdrawn_on d
   recorded_at timestamptz, technician text, region text, brand text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT a.id, a.npp_id, coalesce(nullif(btrim(a.npp_name), ''), d.name, a.npp_id), a.set_code,
-    coalesce((o.result->>'withdrawalDate')::date, (a.timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),
+    CASE WHEN pg_input_is_valid(o.result->>'withdrawalDate', 'date')
+      THEN (o.result->>'withdrawalDate')::date
+      ELSE (a.timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')::date END,
     a.timestamp, a.technician, scope.region, coalesce(o.result->>'withdrawalBrand', d.brand)
   FROM public.audit_logs a
   LEFT JOIN public.distributors d ON d.id = a.npp_id
   LEFT JOIN public.sync_operations o ON o.operation_id = substr(a.id, 7)
     AND a.id LIKE 'AUDIT-%' AND o.workflow = 'WITHDRAW' AND o.entity_id = a.set_code
-    AND o.user_id = a.user_id
-  CROSS JOIN LATERAL (SELECT coalesce(o.result->>'withdrawalRegion', d.region) AS region) scope
+    AND o.user_id IS NOT DISTINCT FROM a.user_id
+  CROSS JOIN LATERAL (SELECT CASE WHEN o.result->>'withdrawalRegion' IN ('Miền Bắc', 'Miền Trung', 'Miền Nam')
+    THEN o.result->>'withdrawalRegion' ELSE d.region END AS region) scope
   WHERE a.type = 'THU HỒI' AND a.npp_id NOT IN ('', '—')
     AND public.can_view_region(scope.region)
   ORDER BY 5 DESC, a.timestamp DESC, a.id;
