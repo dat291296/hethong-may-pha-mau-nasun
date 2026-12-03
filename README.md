@@ -48,6 +48,8 @@ NASUN hỗ trợ đội kỹ thuật theo dõi vòng đời bộ máy pha màu t
 
 1. Admin thiết lập tài khoản và miền phụ trách.
 2. Người có quyền nhập thiết bị, kiểm tra mã quản lý và thông tin còn thiếu.
+
+Mã bộ máy và mã quản lý của máy chiết, máy lắc, máy tính dùng dải số `001–999` riêng cho từng danh mục. Khi thêm thiết bị hoặc ghép bộ, máy chủ cấp số nhỏ nhất còn trống. Người có quyền sửa có thể đổi sang số còn trống ngay trong hồ sơ. Cần kết nối mạng khi cấp hoặc đổi mã. Thay đổi mã hiển thị giữ nguyên liên kết và lịch sử của hồ sơ.
 3. Ghép bộ, liên kết với NPP và cập nhật hồ sơ lắp đặt.
 4. Kỹ thuật viên theo dõi công việc, bổ sung hồ sơ và cập nhật phiếu xử lý.
 5. Kiểm tra trạng thái đồng bộ để biết nội dung đã được gửi hay còn chờ xử lý.

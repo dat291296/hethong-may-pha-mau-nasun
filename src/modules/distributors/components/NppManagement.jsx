@@ -1,3 +1,4 @@
+import { displaySetCode } from '../../equipment/lib/equipmentCodes.js';
 import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
@@ -757,7 +758,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                     <div style={{ display: 'grid', gap: '10px' }}>
                       {selectedNppSets.map(set => (
                         <div key={set.setCode || set.id} style={{ padding: '12px', background: 'var(--bg-main)', border: set.setCode === qrLookupTarget?.highlightedSetCode ? '2px solid var(--accent-cyan)' : '1px solid var(--border-color)', borderRadius: '8px', fontSize: '0.85rem' }}>
-                          <div style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>Mã bộ: {set.setCode || set.id}</div>
+                          <div style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>Mã bộ: {displaySetCode(set)}</div>
                           <div>{[['Máy chiết', set.dispenserModel, set.dispenserSerial], ['Máy lắc', set.mixerModel, set.mixerSerial], ['Máy tính', set.computerType, set.computerSerial || set.pcSerial], ['Máy in', set.printerModel, set.printerSerial]].map(([label, model, serial]) => { const device = devicesBySerial.get(String(serial || '').toLocaleLowerCase('vi'))?.[0]; return <span key={label} style={{ display: 'block' }}>{label}: {model || '—'} · {serial || 'Chưa gán'} · {device?.status || 'Chưa có trạng thái thiết bị'}</span>; })}</div>
                           <div>Trạng thái: {set.status || '—'} · Ngày lắp: {set.installDate || '—'}</div>
                           <div>Kỹ thuật viên: {set.technician || 'Chưa phân công'}</div>

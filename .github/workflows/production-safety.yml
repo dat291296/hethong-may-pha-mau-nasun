@@ -1,6 +1,12 @@
 name: Production additive safety migration
 on:
   workflow_dispatch:
+    inputs:
+      migration:
+        description: Schema change to apply
+        type: choice
+        options: [standard, equipment-codes]
+        default: standard
 permissions:
   contents: read
 concurrency:
@@ -27,7 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node scripts/apply-production-safety.mjs --staging
+      - run: node scripts/apply-production-safety.mjs --staging ${{ inputs.migration == 'equipment-codes' && '--equipment-codes' || '' }}
       - run: node scripts/run-staging-rls.mjs
   apply:
     if: github.ref == 'refs/heads/main' && github.ref_protected
@@ -74,7 +80,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Apply schema changes and verify existing records in one transaction
-        run: node scripts/apply-production-safety.mjs
+        run: node scripts/apply-production-safety.mjs ${{ inputs.migration == 'equipment-codes' && '--equipment-codes' || '' }}
       - name: Remove plaintext backup
         if: always()
         run: rm -f -- release-before.dump release-before-toc.txt

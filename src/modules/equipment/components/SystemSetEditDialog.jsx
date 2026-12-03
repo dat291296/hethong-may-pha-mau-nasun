@@ -1,3 +1,4 @@
+import { displaySetCode } from '../lib/equipmentCodes.js';
 import { matchesSearch } from '../../../shared/workspace/workspaceFilters.js';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
 import React from 'react';
@@ -12,7 +13,7 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
           <div className="modal-overlay">
             <div className="modal-content" style={{ maxWidth: '600px' }}>
               <div className="modal-header">
-                <h3 style={{ fontWeight: '800' }}>Chỉnh Sửa Thông Tin Bộ Máy [{editingSet.setCode}]</h3>
+                <h3 style={{ fontWeight: '800' }}>Chỉnh Sửa Thông Tin Bộ Máy [{displaySetCode(editingSet)}]</h3>
                 <button className="btn btn-secondary btn-sm" onClick={closeSetEditor}>✕</button>
               </div>
               <form onSubmit={handleEditSetSubmit} aria-busy={setSaving}>
@@ -22,14 +23,15 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
                   {/* PRIMARY EDIT FIELDS - TOP OF FORM */}
                   <div className="responsive-form-grid" style={{ marginBottom: '12px' }}>
                     <div className="form-group">
-                      <label className="form-label">🏷️ Mã Bộ Máy *</label>
+                      <label className="form-label" htmlFor="edit-set-management-code">Mã bộ máy *</label>
                       <input
                         type="text"
+                        id="edit-set-management-code"
                         className="form-input"
                         required
-                        placeholder="VD: SET-2026-002"
-                        value={editSetFormData.setCode || ''} readOnly title="Mã bộ máy được giữ cố định để bảo toàn lịch sử"
-                        onChange={e => setEditSetFormData({ ...editSetFormData, setCode: e.target.value })}
+                        placeholder="Nhập số từ 001 đến 999"
+                        value={editSetFormData.managementCode ?? editSetFormData.setCode ?? ''}
+                        onChange={e => setEditSetFormData({ ...editSetFormData, managementCode: e.target.value })}
                       />
                     </div>
                     <div className="form-group">

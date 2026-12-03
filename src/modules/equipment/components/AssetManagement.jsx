@@ -1,5 +1,5 @@
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
-import { filterAssetSets, filterAssetDevices, indexRepairStatuses } from '../lib/assetFilters.js';
+import { filterAssetSets, filterAssetDevices, indexRepairStatuses, naturalAssetOrder } from '../lib/assetFilters.js';
 import AssetInventoryTables from './AssetInventoryTables.jsx';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { assignedSetsForNpp, assertAdditionalSetConfirmed } from '../lib/assemblyGuard.js';
@@ -16,7 +16,7 @@ import { useFormDraft } from '../../../shared/hooks/useFormDraft.js';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useAuth } from '../../../shared/context/AuthContext.jsx';
 import { supabase, isSupabaseConfigured } from '../../../shared/data-access/supabase.js';
-import { generateNextSetCode } from '../hooks/useAssets.js';
+import { displayEquipmentCode, hasEditableDeviceCode } from '../lib/equipmentCodes.js';
 import { Cpu, Flame, Monitor, Printer, PlusCircle, Layers, FileSpreadsheet } from 'lucide-react';
 import { compressImage } from '../../../shared/utils/imageCompressor.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
@@ -65,7 +65,10 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
       printers: { rows: printers, name: 'Kho_May_In', columns: [{ key: 'id', label: 'Mã QL' }, { key: 'model', label: 'Model' }, { key: 'serial', label: 'Số Seri' }, { key: 'connection', label: 'Kết Nối' }, { key: 'status', label: 'Tình Trạng' }, { key: 'setCode', label: 'Mã Bộ Máy' }] },
       comboSets: { rows: systemSets, name: 'Bo_May_Pha_Mau', columns: [{ key: 'setCode', label: 'Mã Bộ Máy' }, { key: 'nppName', label: 'Nhà Phân Phối' }, { key: 'region', label: 'Khu Vực' }, { key: 'province', label: 'Tỉnh / Thành Phố' }, { key: 'status', label: 'Trạng Thái' }, { key: 'dispenserModel', label: 'Máy Chiết' }, { key: 'dispenserSerial', label: 'Seri Máy Chiết' }, { key: 'mixerModel', label: 'Máy Lắc' }, { key: 'mixerSerial', label: 'Seri Máy Lắc' }, { key: 'computerType', label: 'Máy Tính' }, { key: 'printerSerial', label: 'Seri Máy In' }, { key: 'installDate', label: 'Ngày Lắp Đặt (YYYY-MM-DD)' }, { key: 'lastMaintenanceDate', label: 'Bảo Trì Gần Nhất (YYYY-MM-DD)' }, { key: 'nextMaintenanceDue', label: 'Bảo Trì Kế Tiếp (YYYY-MM-DD)' }, { key: 'technician', label: 'Kỹ Thuật Viên' }, { key: 'salesperson', label: 'Nhân Viên Kinh Doanh' }, { key: 'stabilizer', label: 'Ổn Áp' }, { key: 'notes', label: 'Ghi Chú' }] }
     }[activeSubTab];
-    exportExcel(config.rows, config.columns, config.name, 'Data');
+    const rows = config.rows.map(item => activeSubTab === 'comboSets'
+      ? { ...item, setCode: displayEquipmentCode(item) }
+      : { ...item, id: displayEquipmentCode(item), setCode: item.setCode ? getAssignedInfo(item).setCode : '' });
+    exportExcel(rows, config.columns, config.name, 'Data');
   };
   const [qcUsers, setQcUsers] = useState([]);
 
@@ -186,7 +189,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     const assignedSet = systemSets.find(s => s.setCode === item.setCode);
     return {
       isAssigned: true,
-      setCode: item.setCode || '—',
+      setCode: displayEquipmentCode(assignedSet) || item.setCode || '—',
       nppName: assignedSet?.nppName || 'Kho Tổng Trung Tâm'
     };
   };
@@ -269,13 +272,13 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
       return true;
     }
 
-    const machine = resolveMachine(systemSets, code) || resolveMachineCode(systemSets, code);
+    const machine = resolveMachineCode(systemSets, code) || resolveMachine(systemSets, code);
     if (!machine) {
       setScanError('Không tìm thấy thiết bị hoặc bộ máy khớp với mã này. Hãy kiểm tra serial và thử lại.');
       return false;
     }
     setSelectedDeviceLookup(null);
-    setScanInput(machine.setCode);
+    setScanInput(displayEquipmentCode(machine));
     setScanError('');
     setSelectedSetDetails(machine);
     return true;
@@ -422,7 +425,10 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
   };
 
   const stockSavingRef=React.useRef(false);
-  const stockDraft=useFormDraft(`${user?.id}:stock:${addDeviceCategory}`,addFormData,showAddDeviceModal,saved=>{setAddFormData(saved);return true;});
+  const stockDraft=useFormDraft(`${user?.id}:stock:${addDeviceCategory}`,addFormData,showAddDeviceModal,saved=>{
+    setAddFormData(current => ({ ...saved, operationId: saved.operationId || current.operationId }));
+    return true;
+  });
   const closeStockEditor=async()=>{if(stockSavingRef.current)return;try {await stockDraft.flush();setShowAddDeviceModal(false);}catch(error){alert(userErrorMessage(error));}};
   const assemblingRef=React.useRef(false);
   const [assembling,setAssembling]=useState(false);
@@ -431,10 +437,8 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
 
   const handleOpenAssembleModal = () => {
     const defaultTech = (user && ['admin', 'manager', 'technician', 'qc'].includes(user.role)) ? (user.name || user.full_name) : (qcUsers[0]?.name || '');
-    const autoCode = generateNextSetCode(fullCatalog.systemSets);
     setNppSearchTerm('');
     setNewSetData({
-      setCode: autoCode,
       operationId:crypto.randomUUID(),
       installDate:new Date().toLocaleDateString('en-CA'),
       dispenserId: '',
@@ -474,14 +478,16 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     }
     assemblingRef.current=true;setAssembling(true);
     try {
-    await onAssembleSet({ ...newSetData, stabilizer: normalizeStabilizerChoice(newSetData.stabilizer || STABILIZER_NPP) });
-    await assemblyDraft.clear();
+    await assemblyDraft.flush();
+    const result = await onAssembleSet({ ...newSetData, stabilizer: normalizeStabilizerChoice(newSetData.stabilizer || STABILIZER_NPP) });
+    await assemblyDraft.clear().catch(() => recordOperationalError('draft', { code: 'DRAFT_WRITE_FAILED' }));
     setShowAssembleModal(false);
     setNewSetData({
       dispenserId: '', mixerId: '', computerId: '', printerId: '',
       nppId: '', nppName: '', region: '', province: '', salesperson: '',
       technician: '', installationPhotos: [], stabilizer: STABILIZER_NPP
     });
+    if (result?.managementCode) alert(`Đã ghép bộ máy ${result.managementCode}.`);
     } catch(error){alert(userErrorMessage(error) || 'Không ráp được bộ máy. Bản nháp được giữ nguyên.');}
     finally {assemblingRef.current=false;setAssembling(false);}
   };
@@ -489,7 +495,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
   const handleOpenAddDevice = (category) => {
     setAddDeviceCategory(category);
     setAddFormData({
-      id: generateNextWarehouseId(category),
+      operationId: crypto.randomUUID(),
       model: category === 'computer' ? 'All In One' : '',
       serial: '',
       status: 'Mới 100%',
@@ -544,6 +550,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
         softwareVersion: machine?.softwareVersion ?? data.softwareVersion ?? '',
       } : {}),
       id: data.id || '',
+      managementCode: displayEquipmentCode(data),
       isAssigned: data.isAssigned || !!data.setCode,
       setCode: data.setCode || ''
     });
@@ -598,11 +605,11 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     const nppText = assignedSet?.nppName ? ` (Đã gán cho NPP: ${assignedSet.nppName})` : '';
 
     if (item.isAssigned || item.setCode) {
-      if (await confirmAction(`⚠️ ${catLabel} [${item.id || item.model}] đang được gán trong bộ máy [${item.setCode}]${nppText}.\n\nBạn có chắc chắn muốn xóa thiết bị này khỏi hệ thống không?\nHệ thống sẽ gỡ thiết bị khỏi bộ máy ${item.setCode}.`, { title: 'Xác nhận xóa thiết bị', confirmLabel: 'Xóa thiết bị', danger: true })) {
+      if (await confirmAction(`⚠️ ${catLabel} [${displayEquipmentCode(item)}] đang được gán trong bộ máy [${getAssignedInfo(item).setCode}]${nppText}.\n\nBạn có chắc chắn muốn xóa thiết bị này khỏi hệ thống không?`, { title: 'Xác nhận xóa thiết bị', confirmLabel: 'Xóa thiết bị', danger: true })) {
         onDeleteDevice(category, item.id, item.setCode);
       }
     } else {
-      if (await confirmAction(`Bạn có chắc chắn muốn xóa ${catLabel} [${item.id || item.model}] khỏi kho?`, { title: 'Xác nhận xóa thiết bị', confirmLabel: 'Xóa thiết bị', danger: true })) {
+      if (await confirmAction(`Bạn có chắc chắn muốn xóa ${catLabel} [${displayEquipmentCode(item)}] khỏi kho?`, { title: 'Xác nhận xóa thiết bị', confirmLabel: 'Xóa thiết bị', danger: true })) {
         onDeleteDevice(category, item.id, null);
       }
     }
@@ -611,15 +618,6 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
   const handleAddDeviceSubmit = async (e) => {
     e.preventDefault();
     if(stockSavingRef.current || stockDraft.existing)return;
-    let managementId;
-    try {
-      managementId = generateNextWarehouseId(addDeviceCategory);
-    } catch (error) {
-      alert(error.message === 'Device numbering limit reached'
-        ? 'Đã sử dụng hết dải mã QL 001–999 cho loại thiết bị này.'
-        : 'Chưa tạo được mã quản lý. Vui lòng tải lại kho rồi thử lại.');
-      return;
-    }
     if (addDeviceCategory !== 'computer' && !addFormData.model && !addFormData.type) {
       alert('Vui lòng nhập Model / Hệ máy!');
       return;
@@ -629,16 +627,18 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
       : addFormData.type;
     const finalData = {
       ...addFormData,
-      id: managementId,
       type: cleanType,
       model: addDeviceCategory === 'computer' ? cleanType : addFormData.model,
       serial: addDeviceCategory === 'computer' ? '—' : (addFormData.serial?.trim() || null)
     };
     stockSavingRef.current=true;setIsSavingDevice(true);
     try {
+      if (hasEditableDeviceCode(addDeviceCategory)) await stockDraft.flush();
+      finalData.id = hasEditableDeviceCode(addDeviceCategory) ? undefined : generateNextWarehouseId(addDeviceCategory);
       const result=await onAddStockDevice(addDeviceCategory, finalData);
-      await stockDraft.clear();
-      alert(result?.queued ? 'Đã lưu trên thiết bị, chờ đồng bộ.' : 'Đã thêm thiết bị vào kho thành công.');
+      await stockDraft.clear().catch(() => recordOperationalError('draft', { code: 'DRAFT_WRITE_FAILED' }));
+      alert(result?.queued ? 'Đã lưu trên thiết bị, chờ đồng bộ.' : result?.managementCode
+        ? `Đã thêm thiết bị ${result.managementCode} vào kho.` : 'Đã thêm thiết bị vào kho thành công.');
       setShowAddDeviceModal(false);
     } catch(error){alert(userErrorMessage(error) || 'Không thêm được thiết bị. Bản nháp được giữ nguyên.');}
     finally {stockSavingRef.current=false;setIsSavingDevice(false);}
@@ -652,6 +652,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     setEditSetFormData({
       expectedRevision:set.updatedAt,
       setCode: set.setCode || set.set_code || '',
+      managementCode: displayEquipmentCode(set),
       nppId: set.nppId || '',
       nppName: set.nppName || '',
       region: set.region || '',
@@ -693,7 +694,8 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
   };
 
   const handleDeleteSet = async (setCode) => {
-    if (await confirmAction(`Bạn có chắc chắn muốn xóa bộ máy [${setCode}] không? Các thiết bị liên kết sẽ tự động được giải phóng và đưa lại về kho lẻ.`, { title: 'Xác nhận xóa bộ máy', confirmLabel: 'Xóa bộ máy', danger: true })) {
+    const code = displayEquipmentCode(systemSets.find(set => set.setCode === setCode)) || setCode;
+    if (await confirmAction(`Bạn có chắc chắn muốn xóa bộ máy [${code}] không? Các thiết bị liên kết sẽ tự động được giải phóng và đưa lại về kho lẻ.`, { title: 'Xác nhận xóa bộ máy', confirmLabel: 'Xóa bộ máy', danger: true })) {
       try {
         await onDeleteSet(setCode);
       } catch (err) {
@@ -701,12 +703,6 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
         alert('⚠️ Không thể xóa bộ máy. Dữ liệu vẫn được giữ để đồng bộ lại.');
       }
     }
-  };
-
-  const naturalSortCode = (a, b, key = 'id') => {
-    const valA = String(a?.[key] || a?.id || a?.setCode || '');
-    const valB = String(b?.[key] || b?.id || b?.setCode || '');
-    return valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' });
   };
 
   const renderIssuedSerial = (item) => {
@@ -798,9 +794,9 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
   const linkIssues = React.useMemo(() => inventoryLinkIssues({ systemSets, dispensers, mixers, computers, printers }), [systemSets, dispensers, mixers, computers, printers]);
 
   const looseInventoryGroups = React.useMemo(() => [
-    { key: 'dispensers', label: 'Máy chiết lẻ', icon: '🖨️', color: '#ec4899', items: stockBundleSummary.loose.dispensers, getName: item => `${item.model || 'Máy chiết'} · ${item.serial || item.id}` },
-    { key: 'mixers', label: 'Máy lắc lẻ', icon: '🔄', color: '#38bdf8', items: stockBundleSummary.loose.mixers, getName: item => `${item.model || item.type || 'Máy lắc'} · ${item.serial || item.id}` },
-    { key: 'computers', label: 'Máy tính lẻ', icon: '💻', color: '#a855f7', items: stockBundleSummary.loose.computers, getName: item => `${item.type || 'Máy tính'} · ${item.id}` },
+    { key: 'dispensers', label: 'Máy chiết lẻ', icon: '🖨️', color: '#ec4899', items: stockBundleSummary.loose.dispensers, getName: item => `${item.model || 'Máy chiết'} · ${item.serial || displayEquipmentCode(item)}` },
+    { key: 'mixers', label: 'Máy lắc lẻ', icon: '🔄', color: '#38bdf8', items: stockBundleSummary.loose.mixers, getName: item => `${item.model || item.type || 'Máy lắc'} · ${item.serial || displayEquipmentCode(item)}` },
+    { key: 'computers', label: 'Máy tính lẻ', icon: '💻', color: '#a855f7', items: stockBundleSummary.loose.computers, getName: item => `${item.type || 'Máy tính'} · ${displayEquipmentCode(item)}` },
     { key: 'printers', label: 'Máy in lẻ', icon: '🖨️', color: '#10b981', items: stockBundleSummary.loose.printers, getName: item => `${item.model || 'QL700'} · ${item.serial || item.id}` }
   ], [stockBundleSummary]);
   const incompleteSystemSets = React.useMemo(() => (systemSets || []).filter(set => getSystemSetMissingFields(set).length > 0), [systemSets]);
@@ -1096,7 +1092,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
       <Suspense fallback={null}>
         {showAddDeviceModal && <StockDeviceDialog addDeviceCategory={addDeviceCategory} addFormData={addFormData} closeStockEditor={closeStockEditor} handleAddDeviceSubmit={handleAddDeviceSubmit} isSavingDevice={isSavingDevice} modelOptions={modelOptions} setAddFormData={setAddFormData} setScanTargetField={setScanTargetField} setShowScanSerialModal={setShowScanSerialModal} showAddDeviceModal={showAddDeviceModal} stockDraft={stockDraft} />}
         {editingDevice && <DeviceEditDialog closeDeviceEditor={closeDeviceEditor} deviceDraft={deviceDraft} editFormData={editFormData} editingDevice={editingDevice} handleEditSubmit={handleEditSubmit} isSavingDevice={isSavingDevice} modelOptions={modelOptions} selectedSetDetails={selectedSetDetails} setEditFormData={setEditFormData} setScanTargetField={setScanTargetField} setShowScanSerialModal={setShowScanSerialModal} systemSets={systemSets} />}
-        {showAssembleModal && <AssemblyDialog assembling={assembling} assemblyDraft={assemblyDraft} assemblyError={assemblyError} closeAssembly={closeAssembly} computers={computers} dispensers={dispensers} existingNppSets={existingNppSets} handleAssembleSubmit={handleAssembleSubmit} handleOpenAddDevice={handleOpenAddDevice} handleRemoveNewSetPhoto={handleRemoveNewSetPhoto} handleUploadNewSetPhotos={handleUploadNewSetPhotos} isMissingSerial={isMissingSerial} mixers={mixers} naturalSortCode={naturalSortCode} newSetData={newSetData} nppSearchTerm={nppSearchTerm} npps={npps} printers={printers} qcUsers={qcUsers} setNewSetData={setNewSetData} setNppSearchTerm={setNppSearchTerm} setSelectedPhotoViewer={setSelectedPhotoViewer} setShowAssembleModal={setShowAssembleModal} showAssembleModal={showAssembleModal} />}
+        {showAssembleModal && <AssemblyDialog assembling={assembling} assemblyDraft={assemblyDraft} assemblyError={assemblyError} closeAssembly={closeAssembly} computers={computers} dispensers={dispensers} existingNppSets={existingNppSets} handleAssembleSubmit={handleAssembleSubmit} handleOpenAddDevice={handleOpenAddDevice} handleRemoveNewSetPhoto={handleRemoveNewSetPhoto} handleUploadNewSetPhotos={handleUploadNewSetPhotos} isMissingSerial={isMissingSerial} mixers={mixers} naturalSortCode={naturalAssetOrder} newSetData={newSetData} nppSearchTerm={nppSearchTerm} npps={npps} printers={printers} qcUsers={qcUsers} setNewSetData={setNewSetData} setNppSearchTerm={setNppSearchTerm} setSelectedPhotoViewer={setSelectedPhotoViewer} setShowAssembleModal={setShowAssembleModal} showAssembleModal={showAssembleModal} />}
         {editingSet && <SystemSetEditDialog closeSetEditor={closeSetEditor} editNppSearchTerm={editNppSearchTerm} editSetFormData={editSetFormData} editingSet={editingSet} handleEditSetSubmit={handleEditSetSubmit} handleRemoveEditSetPhoto={handleRemoveEditSetPhoto} handleUploadEditSetPhotos={handleUploadEditSetPhotos} isSavingDevice={isSavingDevice} npps={npps} qcUsers={qcUsers} selectedSetDetails={selectedSetDetails} setDraft={setDraft} setEditNppSearchTerm={setEditNppSearchTerm} setEditSetFormData={setEditSetFormData} setSaving={setSaving} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
         {selectedPhotoViewer && <AssetPhotoLightbox selectedPhotoViewer={selectedPhotoViewer} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
         {selectedSetDetails && !editingDevice && !editingSet && !replacement && <MachineProfileDialog onSaveSlots={onSaveSlots} can={can} computers={computers} dispensers={dispensers} editingDevice={editingDevice} editingSet={editingSet} getSetPhotos={getSetPhotos} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} machineProfile={machineProfile} mixers={mixers} onReplaceEquipment={onReplaceEquipment} onRequestMaintenance={onRequestMaintenance} onRequestRepair={onRequestRepair} printers={printers} profileTab={profileTab} replacementEvents={replacementEvents} replacementHistoryError={replacementHistoryError} selectedSetDetails={selectedSetDetails} setProfileTab={setProfileTab} setReplacement={setReplacement} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} systemSets={systemSets} user={user} />}

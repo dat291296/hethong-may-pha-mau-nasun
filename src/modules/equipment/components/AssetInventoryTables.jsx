@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import { EmptyState } from '../../../shared/components/DataState.jsx';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Edit3, Trash2, Camera, Image as ImageIcon, Eye } from 'lucide-react';
@@ -102,7 +103,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
 
                   return (
                     <tr key={set.id || set.setCode}>
-                      <td style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>{set.setCode}</td>
+                      <td style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</td>
                       <td>
                         {photos.length === 0 ? (
                           <button
@@ -125,7 +126,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                                     isOpen: true,
                                     photos: photos,
                                     activeIndex: imgIdx,
-                                    title: `Ảnh ${imgIdx + 1}/${photos.length} - Bộ Máy [${set.setCode}] (${set.nppName || 'Kho Tổng'})`
+                                    title: `Ảnh ${imgIdx + 1}/${photos.length} - Bộ Máy [${displayEquipmentCode(set)}] (${set.nppName || 'Kho Tổng'})`
                                   })}
                                   style={{
                                     width: '42px',
@@ -142,7 +143,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                                 >
                                   <LazyImage
                                     src={imgUrl}
-                                    alt={`Ảnh ${set.setCode}`}
+                                    alt={`Ảnh ${displayEquipmentCode(set)}`}
                                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                   />
                                 </div>
@@ -155,7 +156,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                                   isOpen: true,
                                   photos: photos,
                                   activeIndex: 0,
-                                  title: `Bộ Máy [${set.setCode}] (${set.nppName || 'Kho Tổng'})`
+                                  title: `Bộ Máy [${displayEquipmentCode(set)}] (${set.nppName || 'Kho Tổng'})`
                                 })}
                                 className="badge badge-info"
                                 style={{ cursor: 'pointer', fontSize: '0.7rem', padding: '3px 6px', border: 'none' }}
@@ -273,7 +274,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 <SwipeableAssetCard key={set.id || set.setCode} onSwipeRight={() => setSelectedSetDetails(set)} onSwipeLeft={() => canCreateRepair && onRequestRepair?.(set, 'equipment')} disabled={!canCreateRepair}>
                   <div className="mobile-card-header">
                     <div>
-                      <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{set.setCode}</span>
+                      <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</span>
                       <div className="mobile-card-subtitle">{set.nppName || 'Kho Tổng Trung Tâm'}</div>
                     </div>
                     <div>
@@ -337,7 +338,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                               isOpen: true,
                               photos: photos,
                               activeIndex: 0,
-                              title: `Bộ Máy [${set.setCode}]`
+                              title: `Bộ Máy [${displayEquipmentCode(set)}]`
                             })}
                           >
                             Phóng to tất cả ↗
@@ -353,7 +354,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                                 isOpen: true,
                                 photos: photos,
                                 activeIndex: idx,
-                                title: `Ảnh ${idx + 1}/${photos.length} - [${set.setCode}]`
+                                title: `Ảnh ${idx + 1}/${photos.length} - [${displayEquipmentCode(set)}]`
                               })}
                               style={{
                                 width: '60px',
@@ -421,7 +422,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 {getPaginatedList(sortedDispensers).map(item => (
                   <tr key={item.id}>
                     <td>
-                      <span style={{ fontWeight: '700' }}>{item.id}</span>
+                      <span style={{ fontWeight: '700' }}>{displayEquipmentCode(item)}</span>
                       {item.isNew && <span className="badge badge-success" style={{ fontSize: '0.65rem', marginLeft: '6px' }}>🆕 Mới</span>}
                     </td>
                     <td style={{ fontWeight: '700' }}>{item.model}</td>
@@ -446,10 +447,10 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                         );
                       })()}
                     </td>
-                    <td>{item.setCode || 'Chưa gán'}</td>
+                    <td>{item.setCode ? getAssignedInfo(item).setCode : 'Chưa gán'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px' }}>
-                        <button className="btn btn-secondary btn-sm" style={{ padding: '4px 8px' }} onClick={() => handleOpenEditDevice('dispenser', item)}>
+                        <button className="btn btn-secondary btn-sm" style={{ padding: '4px 8px' }} aria-label="Sửa máy chiết" onClick={() => handleOpenEditDevice('dispenser', item)}>
                           <Edit3 size={14} color="var(--accent-cyan)" />
                         </button>
                         <button className="btn btn-danger btn-sm" style={{ padding: '4px 8px' }} onClick={() => handleDeleteDevice('dispenser', item)}>
@@ -485,7 +486,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 <div className="mobile-card-body">
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Mã Quản Lý:</span>
-                    <span className="mobile-card-value">{item.id}</span>
+                    <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
                   </div>
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Trạng thái cấp phát:</span>
@@ -498,7 +499,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   </div>
                 </div>
                 <div className="mobile-card-actions">
-                  <button className="btn btn-secondary btn-sm" onClick={() => handleOpenEditDevice('dispenser', item)}>
+                  <button className="btn btn-secondary btn-sm" aria-label="Sửa máy chiết" onClick={() => handleOpenEditDevice('dispenser', item)}>
                     <Edit3 size={14} color="var(--accent-cyan)" />
                     <span>Sửa</span>
                   </button>
@@ -541,7 +542,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 {getPaginatedList(sortedMixers).map(item => (
                   <tr key={item.id}>
                     <td>
-                      <span style={{ fontWeight: '700' }}>{item.id}</span>
+                      <span style={{ fontWeight: '700' }}>{displayEquipmentCode(item)}</span>
                       {item.isNew && <span className="badge badge-success" style={{ fontSize: '0.65rem', marginLeft: '6px' }}>🆕 Mới</span>}
                     </td>
                     <td style={{ fontWeight: '700' }}>{item.model}</td>
@@ -564,7 +565,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px' }}>
-                        <button className="btn btn-secondary btn-sm" style={{ padding: '4px 8px' }} onClick={() => handleOpenEditDevice('mixer', item)}>
+                        <button className="btn btn-secondary btn-sm" style={{ padding: '4px 8px' }} aria-label="Sửa máy lắc" onClick={() => handleOpenEditDevice('mixer', item)}>
                           <Edit3 size={14} color="var(--accent-cyan)" />
                         </button>
                         <button className="btn btn-danger btn-sm" style={{ padding: '4px 8px' }} onClick={() => handleDeleteDevice('mixer', item)}>
@@ -597,7 +598,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 <div className="mobile-card-body">
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Mã Quản Lý:</span>
-                    <span className="mobile-card-value">{item.id}</span>
+                    <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
                   </div>
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Loại máy:</span>
@@ -614,7 +615,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   </div>
                 </div>
                 <div className="mobile-card-actions">
-                  <button className="btn btn-secondary btn-sm" onClick={() => handleOpenEditDevice('mixer', item)}>
+                  <button className="btn btn-secondary btn-sm" aria-label="Sửa máy lắc" onClick={() => handleOpenEditDevice('mixer', item)}>
                     <Edit3 size={14} color="var(--accent-cyan)" />
                     <span>Sửa</span>
                   </button>
@@ -638,7 +639,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '4px' }}>Danh Mục Máy Tính (Case & AIO)</h3>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '10px' }}>
-              *Lưu ý: Mã quản lý được giữ nguyên khi chỉnh sửa. Ổn áp do NPP tự trang bị.
+              Ổn áp do NPP tự trang bị.
             </span>
             {renderDeviceFilterBar('Máy Tính', computers.length, true)}
           </div>
@@ -662,7 +663,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 {getPaginatedList(sortedComputers).map(item => (
                   <tr key={item.id}>
                     <td>
-                      <span style={{ fontWeight: '700' }}>{item.id}</span>
+                      <span style={{ fontWeight: '700' }}>{displayEquipmentCode(item)}</span>
                       {item.isNew && <span className="badge badge-success" style={{ fontSize: '0.65rem', marginLeft: '6px' }}>🆕 Mới</span>}
                     </td>
                     <td style={{ fontWeight: '700' }}>{item.type === 'Case' ? 'Case' : 'All In One'}</td>
@@ -755,7 +756,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 <div className="mobile-card-body">
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Mã Quản Lý:</span>
-                    <span className="mobile-card-value">{item.id}</span>
+                    <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
                   </div>
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Cấu hình:</span>
@@ -825,7 +826,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 {getPaginatedList(sortedPrinters).map(item => (
                   <tr key={item.id}>
                     <td>
-                      <span style={{ fontWeight: '700' }}>{item.id}</span>
+                      <span style={{ fontWeight: '700' }}>{displayEquipmentCode(item)}</span>
                       {item.isNew && <span className="badge badge-success" style={{ fontSize: '0.65rem', marginLeft: '6px' }}>🆕 Mới</span>}
                     </td>
                     <td style={{ fontWeight: '700' }}>{item.model}</td>
@@ -881,7 +882,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 <div className="mobile-card-body">
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Mã Quản Lý:</span>
-                    <span className="mobile-card-value">{item.id}</span>
+                    <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
                   </div>
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Kết nối:</span>

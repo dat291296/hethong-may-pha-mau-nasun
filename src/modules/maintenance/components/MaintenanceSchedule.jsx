@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { useVietnamDate } from '../../../shared/hooks/useVietnamDate.js';
 import { DataLoadingState, EmptyState } from '../../../shared/components/DataState.jsx';
 import { userErrorMessage } from '../../../shared/security/userError.js';
@@ -165,7 +166,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
   }, [processedSets]);
 
   const filteredSets = processedSets.filter(s => {
-    if (!matchesSearch(searchTerm,[s.setCode,s.nppName,s.region,s.province,s.dispenserModel,s.dispenserSerial,s.technician])) return false;
+    if (!matchesSearch(searchTerm,[displayEquipmentCode(s),s.setCode,s.nppName,s.region,s.province,s.dispenserModel,s.dispenserSerial,s.technician])) return false;
     if (provinceFilter !== 'ALL' && s.province !== provinceFilter) return false;
     if (ownerFilter !== 'ALL' && s.technician !== ownerFilter) return false;
     if (!matchesDateRange(s.nextMaintenanceDue,dateFrom,dateTo)) return false;
@@ -260,7 +261,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
                 </details>
                 <details onClick={event => event.stopPropagation()} style={{ marginTop: '6px', fontSize: '0.75rem' }}>
                   <summary style={{ cursor: 'pointer', color: '#fb7185', fontWeight: '700' }}>Bộ máy cần đi bảo trì ({group.pending.length})</summary>
-                  <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.pending.length === 0 ? 'Đã hoàn thành khu vực' : group.pending.map(set => <div key={set.setCode}>• {set.nppName} [{set.setCode}]</div>)}</div>
+                  <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.pending.length === 0 ? 'Đã hoàn thành khu vực' : group.pending.map(set => <div key={set.setCode}>• {set.nppName} [{displayEquipmentCode(set)}]</div>)}</div>
                 </details>
               </div>
             );
@@ -279,7 +280,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
               return (
                 <div key={`${set.normalizedRegion}-${set.setCode}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', alignItems: 'center', padding: '9px 10px', borderRadius: '7px', background: isOverdue ? 'rgba(244,63,94,0.09)' : 'rgba(15,23,42,0.50)', fontSize: '0.76rem' }}>
                   <strong style={{ color: isOverdue ? '#fb7185' : 'var(--accent-cyan)' }}>{set.normalizedRegion}</strong>
-                  <span><strong>{set.nppName}</strong><br /><span style={{ color: 'var(--text-muted)' }}>{set.setCode}</span></span>
+                  <span><strong>{set.nppName}</strong><br /><span style={{ color: 'var(--text-muted)' }}>{displayEquipmentCode(set)}</span></span>
                   <span>{set.province || set.region}</span>
                   <span>{!dueDate || Number.isNaN(dueDate.getTime()) ? <span className="badge badge-warning">Chưa có lịch</span> : isOverdue ? <span className="badge badge-danger">Quá hạn {formatDateVN(set.nextMaintenanceDue)}</span> : <span className="badge badge-info">Hạn {formatDateVN(set.nextMaintenanceDue)}</span>}</span>
                 </div>
@@ -378,7 +379,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
             <tbody>
               {paginatedSets.map(set => (
                 <tr key={set.id}>
-                  <td style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>{set.setCode}</td>
+                  <td style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</td>
                   <td style={{ fontWeight: '600' }}>{set.nppName}</td>
                   <td>{set.region}</td>
                   <td>
@@ -427,7 +428,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
             <div className="mobile-card" key={set.id}>
               <div className="mobile-card-header">
                 <div>
-                  <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{set.setCode}</span>
+                  <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</span>
                   <div className="mobile-card-subtitle">{set.nppName} ({set.region})</div>
                 </div>
                 <div>
@@ -527,7 +528,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
         <div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '440px' }}>
             <div className="modal-header">
-              <h3 style={{ fontWeight: '800' }}>Sửa Lịch Bảo Trì Bộ Máy [{editingMaint.setCode}]</h3>
+              <h3 style={{ fontWeight: '800' }}>Sửa Lịch Bảo Trì Bộ Máy [{displayEquipmentCode(editingMaint)}]</h3>
               <button className="btn btn-secondary btn-sm" onClick={() => setEditingMaint(null)}>✕</button>
             </div>
             <form onSubmit={handleEditMaintSubmit}>

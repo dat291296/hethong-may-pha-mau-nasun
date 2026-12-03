@@ -21,19 +21,19 @@ export default function StockDeviceDialog({ addDeviceCategory, addFormData, clos
             <form onSubmit={handleAddDeviceSubmit}>
               <div className="modal-body"><DraftNotice draft={stockDraft} />
                 <div style={{ padding: '12px', marginBottom: '14px', borderRadius: '8px', background: 'rgba(56,189,248,0.10)', border: '1px solid rgba(56,189,248,0.35)', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  💡 Gợi ý nhập kho: chọn model và tình trạng thiết bị. Mã QL tự tăng theo loại máy và tiếp tục từ mã lớn nhất đã có. Số seri là tùy chọn; thiết bị thiếu seri sẽ được cảnh báo khi ghép bộ (trừ máy tính).
+                  Mã QL được cấp khi lưu, theo số trống nhỏ nhất từ 001 đến 999 của từng loại. Số seri là tùy chọn.
                 </div>
 
                 {/* Mã QL (ID) */}
                 <div className="form-group">
-                  <label className="form-label">
+                  <label className="form-label" htmlFor="stock-management-code">
                     Mã Quản Lý (Mã QL) <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>(Tự động theo loại)</span>
                   </label>
                   <input
+                    id="stock-management-code"
                     type="text"
                     className="form-input"
-                    placeholder="Tự động tạo"
-                    value={addFormData.id || ''}
+                    value="Cấp tự động khi lưu"
                     readOnly
                     aria-readonly="true"
                   />

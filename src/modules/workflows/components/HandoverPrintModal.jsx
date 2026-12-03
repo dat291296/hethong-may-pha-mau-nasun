@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import React from 'react';
 import { Printer, X } from 'lucide-react';
 
@@ -65,7 +66,7 @@ export default function HandoverPrintModal({ protocolData, onClose }) {
           </div>
 
           <p style={{ fontWeight: 'bold', marginBottom: '10px' }}>
-            Hai bên cùng nhau tiến hành kiểm tra và ký biên bản với nội dung chi tiết thiết bị thuộc Bộ Máy <u>[{set ? set.setCode : '.....'}]</u> như sau:
+            Hai bên cùng nhau tiến hành kiểm tra và ký biên bản với nội dung chi tiết thiết bị thuộc Bộ Máy <u>[{set ? displayEquipmentCode(set) : '.....'}]</u> như sau:
           </p>
 
           {/* Table of Equipment */}

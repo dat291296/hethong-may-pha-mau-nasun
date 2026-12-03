@@ -8,6 +8,7 @@ import {saveSystemSetEdit} from '../lib/systemSetEdit.js';
 import { recordOperationalError } from '../../../shared/diagnostics/operationalDiagnostics.js';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { saveDeviceEdit } from '../lib/deviceEdit.js';
+import { displayEquipmentCode, hasEditableDeviceCode, nextEquipmentCode, normalizeEquipmentCode, requireAvailableEquipmentCode } from '../lib/equipmentCodes.js';
 import { supportsColorantSlots, validColorantSlots } from '../lib/colorantSlots.js';
 import { requireCompleteWrite } from '../../../shared/data-access/guardedWrite.js';
 import { ASSET_TABLES, DEVICE_TABLES, assetColumns, assetCacheKey, cachedAssetSnapshot, createAssetRefreshQueue, createAssetReadBarrier } from '../lib/assetQuery.js';
@@ -292,6 +293,35 @@ export function useAssets() {
     const cfg = deviceConfigs[category];
     if (!cfg) throw new Error(`Unknown category: ${category}`);
 
+    if (hasEditableDeviceCode(cfg.singular)) {
+      return withAssetWrite(async () => {
+        const id = `STOCK-${deviceData.operationId}`;
+        const payload = sanitizeDeviceForDb(cfg.singular, { ...deviceData, id });
+        if (isSupabaseConfigured && !navigator.onLine) throw createPersistenceError('Cần kết nối mạng để cấp mã thiết bị. Bản nháp được giữ nguyên.');
+        let row;
+        if (isSupabaseConfigured) {
+          const columns = assetColumns(cfg.table, true);
+          const result = await safeQuery(sb => sb.from(cfg.table).upsert(payload, { onConflict: 'id', ignoreDuplicates: true }).select(columns), 'addStockDeviceWithCode');
+          if (result.error) throw result.error;
+          row = result.data?.[0];
+          if (!row) {
+            const existing = requireCompleteWrite(await safeQuery(sb => sb.from(cfg.table).select(columns).eq('id', id), 'confirmStockDevice'));
+            row = existing.data[0];
+          }
+        } else {
+          const previous = assetStateRef.current[cfg.table];
+          const existing = previous.find(device => device.id === id);
+          if (existing) return { queued: false, managementCode: displayEquipmentCode(existing) };
+          row = { ...payload, management_code: nextEquipmentCode(cfg.singular, previous) };
+        }
+        if (!row?.management_code) throw createPersistenceError('Máy chủ chưa xác nhận mã thiết bị.');
+        const device = cfg.mapper(row);
+        const rows = updateRows(cfg.table, previous => [device, ...previous.filter(item => item.id !== id)]);
+        await persistAssetsLocal(cfg.cacheKey, rows);
+        return { queued: false, managementCode: device.managementCode };
+      });
+    }
+
     const tempId = deviceData.id || `${category.toUpperCase()}-${Date.now()}`;
     const dbPayload = sanitizeDeviceForDb(category, deviceData, tempId);
     const localDevice = cfg.mapper(dbPayload);
@@ -340,9 +370,15 @@ export function useAssets() {
     const targetTable = cfg ? cfg.table : category;
     const singularCat = cfg ? cfg.singular : category;
 
+    const original = assetStateRef.current[targetTable]?.find(device => device.id === id);
+    const originalCode = displayEquipmentCode(original);
+    const editedCode = hasEditableDeviceCode(singularCat) && updates.managementCode !== undefined
+      ? normalizeEquipmentCode(singularCat, updates.managementCode, originalCode) : originalCode;
+    const managementCode = editedCode !== originalCode ? editedCode : undefined;
     const { id: _ignoredId, ...dbUpdates } = mapDeviceToDb({ ...updates, id }, singularCat);
     if (updates.originalSerial !== undefined && updates.serial === updates.originalSerial) delete dbUpdates.serial;
     const appUpdates = { ...updates, id, isUpdated: true, updatedAt: new Date().toISOString() };
+    if (hasEditableDeviceCode(singularCat)) appUpdates.managementCode = editedCode;
 
     if ('is_assigned' in updates) appUpdates.isAssigned = updates.is_assigned;
     if ('set_code' in updates) appUpdates.setCode = updates.set_code;
@@ -351,7 +387,7 @@ export function useAssets() {
     if (isSupabaseConfigured) {
       if (!navigator.onLine) throw createPersistenceError('Cần kết nối mạng để lưu thiết bị và bộ máy đồng thời. Nội dung đang nhập được giữ nguyên.');
       await withAssetWrite(async () => {
-        const acknowledgement = await saveDeviceEdit(query => safeQuery(query, `editDevice:${targetTable}`), targetTable, id, dbUpdates, revision);
+        const acknowledgement = await saveDeviceEdit(query => safeQuery(query, `editDevice:${targetTable}`), targetTable, id, dbUpdates, revision, managementCode);
         const updatedAt = acknowledgement?.data?.[0]?.updated_at;
         const rows = updateRows(targetTable, previous => previous.map(device => device.id === id
           ? { ...device, ...appUpdates, updatedAt: updatedAt || device.updatedAt } : device));
@@ -360,6 +396,7 @@ export function useAssets() {
       const linked = updates.setCode || updates.set_code || assetStateRef.current.system_sets.some(set => set[`${singularCat}Id`] === id);
       await fetchAssets([linked ? 'system_sets' : targetTable]);
     } else {
+      if (managementCode) requireAvailableEquipmentCode(singularCat, managementCode, assetStateRef.current[targetTable], original);
       cfg.setter(prev => {
         const updated = prev.map(d => d.id === id ? { ...d, ...appUpdates } : d);
         persistAssetsLocal(cfg.cacheKey, updated);
@@ -457,6 +494,8 @@ export function useAssets() {
 
     const dbItems = items.map(item => {
       const row = mapDeviceToDb(item, cfg.table);
+      const managementCode = item.managementCode || item.management_code;
+      if (hasEditableDeviceCode(cfg.singular) && managementCode) row.management_code = managementCode;
       if (cfg.table === 'dispensers' && item.colorantSlots != null) {
         if (!validColorantSlots(item.colorantSlots)) throw new Error('Sơ đồ ống màu trong dữ liệu nhập chưa hợp lệ.');
         row.colorant_slots = item.colorantSlots;
@@ -477,7 +516,12 @@ export function useAssets() {
   }, [fetchAssets, withAssetWrite, deviceConfigs]);
 
   const importSystemSets = useCallback(async (items) => {
-    const dbItems = items.map(mapSystemSetToDb).filter(item => item.set_code);
+    const dbItems = items.map(item => {
+      const row = mapSystemSetToDb(item);
+      const managementCode = item.managementCode || item.management_code;
+      if (managementCode) row.management_code = managementCode;
+      return row;
+    }).filter(item => item.set_code);
     if (dbItems.length !== items.length) throw new Error('Every imported system set must include a set code');
 
     const result = !isSupabaseConfigured ? {queued:false} : await withAssetWrite(() => persistBatchMutation({items:dbItems, key:'set_code', online:isSupabaseConfigured && navigator.onLine,
@@ -497,19 +541,25 @@ export function useAssets() {
   const assembleSet = useCallback(async (newSet) => {
     const setCode = newSet.setCode || newSet.set_code;
     const dbPayload = mapSystemSetToDb({ ...newSet, setCode });
-    const appSetData = mapDbToSystemSet(dbPayload);
+    let managementCode;
 
     if (isSupabaseConfigured) {
       if (!navigator.onLine) throw createPersistenceError('Cần kết nối mạng để ráp bộ máy đồng thời. Nội dung được giữ ở bản nháp.');
       const result=await withAssetWrite(() => safeQuery(sb=>sb.rpc('assemble_system_set_atomic',{p_operation_id:newSet.operationId,p_payload:dbPayload}),'assembleSystemSet'));
       if(result.error)throw result.error;
       if(!result.data?.ok || result.data.setCode !== setCode)throw createPersistenceError('Server chưa xác nhận ráp bộ máy.');
+      const receipt = requireCompleteWrite(await safeQuery(sb => sb.from('system_sets').select('management_code').eq('set_code', setCode), 'confirmAssembledSet'));
+      managementCode = receipt.data[0].management_code;
       await fetchAssets();
     } else {
-      setSystemSets(prev=>{const updated=[appSetData,...prev.filter(item=>item.setCode!==setCode)];persistAssetsLocal('system_sets',updated);return updated;});
+      const previous = assetStateRef.current.system_sets;
+      managementCode = previous.find(item => item.setCode === setCode)?.managementCode || nextEquipmentCode('set', previous);
+      const appSetData = mapDbToSystemSet({ ...dbPayload, management_code: managementCode });
+      const rows = updateRows('system_sets', current => [appSetData, ...current.filter(item => item.setCode !== setCode)]);
+      await persistAssetsLocal('system_sets', rows);
     }
-    return {queued:false};
-  }, [fetchAssets, withAssetWrite]);
+    return {queued:false, managementCode};
+  }, [fetchAssets, withAssetWrite, updateRows]);
 
   const replaceEquipment=useCallback(async payload=>{
     if(isSupabaseConfigured){
@@ -539,15 +589,28 @@ export function useAssets() {
     const isCodeChanged = newSetCode !== oldSetCode;
     if(isCodeChanged)throw createPersistenceError('Mã bộ máy được giữ cố định để bảo toàn lịch sử và liên kết thiết bị.');
 
+    const original = assetStateRef.current.system_sets.find(item => item.setCode === oldSetCode);
+    const originalCode = displayEquipmentCode(original);
+    const editedCode = updates.managementCode === undefined ? originalCode : normalizeEquipmentCode('set', updates.managementCode, originalCode);
+    const isDisplayCodeChanged = editedCode !== originalCode;
     const dbPayload = mapSystemSetToDb({ ...updates, set_code: newSetCode, setCode: newSetCode });
+    if (isDisplayCodeChanged) dbPayload.management_code = editedCode;
     if(isSupabaseConfigured && (!updates.expectedRevision || !Number.isFinite(Date.parse(updates.expectedRevision)))) throw Object.assign(new Error('Giữ bản nháp và tải lại hồ sơ máy trước khi lưu.'),{code:'REVISION_REQUIRED'});
     const result = await withAssetWrite(async () => {
-    const persisted = !isSupabaseConfigured ? {queued:false} : await persistMutation({
+    const write = () => saveSystemSetEdit(query=>safeQuery(query,'updateSystemSet'),oldSetCode,dbPayload,updates.expectedRevision);
+    let persisted;
+    if (!isSupabaseConfigured) {
+      if (isDisplayCodeChanged) requireAvailableEquipmentCode('set', editedCode, assetStateRef.current.system_sets, original);
+      persisted = { queued: false };
+    } else if (isDisplayCodeChanged) {
+      if (!navigator.onLine) throw createPersistenceError('Cần kết nối mạng để đổi mã bộ máy. Bản nháp được giữ nguyên.');
+      persisted = { ...await write(), queued: false };
+    } else persisted = await persistMutation({
       online:navigator.onLine,
-      write:async()=>{try {return await saveSystemSetEdit(query=>safeQuery(query,'updateSystemSet'),oldSetCode,dbPayload,updates.expectedRevision);}catch(error){return {data:null,error};}},
+      write:async()=>{try {return await write();}catch(error){return {data:null,error};}},
       queue:()=>enqueueOfflineAction('UPDATE_SYSTEM_SET',{targetSetCode:oldSetCode,data:dbPayload,expectedRevision:updates.expectedRevision})
     });
-    const rows = updateRows('system_sets', prev => prev.map(item => item.setCode === oldSetCode ? { ...item, ...updates, isUpdated: true, updatedAt: persisted.data?.[0]?.updated_at || item.updatedAt } : item));
+    const rows = updateRows('system_sets', prev => prev.map(item => item.setCode === oldSetCode ? { ...item, ...updates, managementCode: editedCode, isUpdated: true, updatedAt: persisted.data?.[0]?.updated_at || item.updatedAt } : item));
     await persistAssetsLocal('system_sets', rows);
     return persisted;
     });
@@ -609,10 +672,10 @@ export function useAssets() {
     refetch: fetchAssets,
   };
 }
-
 // ─── Field Mappers (DB → App format) ──────────────────────────────────────────
 function mapDbToDispenser(row) {
   return {
+    managementCode: row.management_code ?? row.managementCode,
     colorantSlots: row.colorant_slots ?? row.colorantSlots ?? null,
     id: row.id, 
     model: row.model, 
@@ -628,6 +691,7 @@ function mapDbToDispenser(row) {
 }
 function mapDbToMixer(row) {
   return { 
+    managementCode: row.management_code ?? row.managementCode,
     id: row.id, 
     model: row.model, 
     type: row.type, 
@@ -647,6 +711,7 @@ function mapDbToComputer(row) {
     cleanType = 'All In One';
   }
   return { 
+    managementCode: row.management_code ?? row.managementCode,
     id: row.id, 
     type: cleanType, 
     os: row.os,
@@ -682,6 +747,7 @@ function mapDbToPrinter(row) {
 }
 function mapDbToSystemSet(row) {
   return {
+    managementCode: row.management_code ?? row.managementCode,
     updatedAt: row.updated_at || row.updatedAt, setCode: row.set_code || row.setCode, nppId: row.npp_id || row.nppId, nppName: row.npp_name || row.nppName, region: row.region, province: row.province,
     status: row.status, dispenserId: row.dispenser_id || row.dispenserId, dispenserModel: row.dispenser_model || row.dispenserModel, dispenserSerial: row.dispenser_serial || row.dispenserSerial,
     mixerId: row.mixer_id || row.mixerId, mixerModel: row.mixer_model || row.mixerModel, mixerSerial: row.mixer_serial || row.mixerSerial,
@@ -836,23 +902,4 @@ function mapSystemSetToDb(obj) {
   if ('installationPhotos' in obj || 'installation_photos' in obj) dbObj.installation_photos = obj.installationPhotos ?? obj.installation_photos ?? [];
 
   return normalizeDateFields(dbObj,{install_date:'Ngày lắp đặt',last_maintenance_date:'Ngày bảo trì gần nhất',next_maintenance_due:'Hạn bảo trì'});
-}
-
-export function generateNextSetCode(systemSets = []) {
-  const currentYear = new Date().getFullYear();
-  let maxSeq = 0;
-
-  systemSets.forEach(s => {
-    const code = s.setCode || s.set_code || '';
-    const match = code.match(/SET(?:-\d+)?-(\d+)/i) || code.match(/(\d+)/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      if (!isNaN(num) && num > maxSeq) {
-        maxSeq = num;
-      }
-    }
-  });
-
-  const nextSeq = String(maxSeq + 1).padStart(3, '0');
-  return `SET-${currentYear}-${nextSeq}`;
 }

@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { buildSystemHealth } from '../lib/systemHealth.js';
 import './dashboardReport.css';
 import { repairStringList } from '../../repairs/lib/repairList.js';
@@ -69,7 +70,7 @@ export default function DashboardReport({ machines, npps, devices, events, fetch
     : null;
   const distributorNames = new Map(npps.map(npp => [npp.id, npp.name]));
   const installed = machines.filter(machine => machine.nppId && machine.status === 'DA_LAP_DAT');
-  const allocations = installed.map(machine => [machine.setCode,
+  const allocations = installed.map(machine => [displayEquipmentCode(machine),
     distributorNames.get(machine.nppId) || machine.nppName || machine.nppId,
     machine.dispenserModel || '—', machine.region || '—']);
   const repairs = rows.map(ticket => [ticket.ticketCode || '—', formatDate(String(ticket.date).slice(0, 10)),

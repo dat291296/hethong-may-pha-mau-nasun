@@ -19,18 +19,18 @@ export function createAssetReadBarrier() {
 const deviceBase = 'id,serial,status,is_assigned,set_code,created_at,updated_at';
 const setSummary = 'set_code,npp_id,npp_name,region,province,status,dispenser_id,dispenser_model,dispenser_serial,mixer_id,mixer_model,mixer_serial,computer_id,computer_type,computer_serial,printer_id,printer_serial,tinting_software,software_version,agent_status,install_date,last_maintenance_date,next_maintenance_due,technician,salesperson,stabilizer,created_at,updated_at';
 const summaryColumns = {
-  dispensers: `${deviceBase},model`,
-  mixers: `${deviceBase},model,type`,
-  computers: `${deviceBase},type`,
+  dispensers: `${deviceBase},model,management_code`,
+  mixers: `${deviceBase},model,type,management_code`,
+  computers: `${deviceBase},type,management_code`,
   printers: `${deviceBase},model`,
-  system_sets: setSummary,
+  system_sets: `${setSummary},management_code`,
 };
 const detailColumns = {
   ...summaryColumns,
   dispensers: summaryColumns.dispensers + ',colorant_slots',
   computers: `${summaryColumns.computers},os,specs,network,stabilizer,tinting_software,software_version`,
   printers: `${summaryColumns.printers},connection`,
-  system_sets: `${setSummary},notes,installation_photos`,
+  system_sets: `${summaryColumns.system_sets},notes,installation_photos`,
 };
 
 export function assetColumns(table, details = false) {

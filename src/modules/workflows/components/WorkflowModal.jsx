@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useFormDraft } from '../../../shared/hooks/useFormDraft.js';
@@ -218,11 +219,11 @@ export default function WorkflowModal({
   const withdrawalSetOptions = systemSets
     .filter(set => (set.status === 'DA_LAP_DAT' || set.status === 'BAO_THUONG_BAO_TRI')
       && eligibleWithdrawalNpps.has(set.nppId) && canEditRegion(user, set.region))
-    .filter(set => set.setCode === selectedSetCode || matchesSearch(set, withdrawNppSearch, ['nppName', 'nppId', 'setCode', 'region', 'province']))
+    .filter(set => set.setCode === selectedSetCode || matchesSearch(set, withdrawNppSearch, ['nppName', 'nppId', 'managementCode', 'setCode', 'region', 'province']))
     .sort(compareSystemByNpp);
   const transferSourceOptions = filteredSets
     .filter(set => set.status === 'DA_LAP_DAT')
-    .filter(set => matchesSearch(set, transferSourceSearch, ['nppName', 'nppId', 'setCode', 'region', 'province']))
+    .filter(set => matchesSearch(set, transferSourceSearch, ['nppName', 'nppId', 'managementCode', 'setCode', 'region', 'province']))
     .sort(compareSystemByNpp);
   const transferTargetOptions = filteredNpps
     .filter(npp => npp.status === 'Đang hợp tác')
@@ -261,7 +262,7 @@ export default function WorkflowModal({
                     <option value="">-- Chọn bộ máy từ kho --</option>
                     {systemSets.filter(s => s.status === 'TRONG_KHO' || s.status === 'DA_THU_HOI').map(s => (
                       <option key={s.setCode} value={s.setCode}>
-                        [{s.setCode}] Chiết: {s.dispenserModel} | Lắc: {s.mixerModel} | PC: {s.pcType} | In: QL700
+                        [{displayEquipmentCode(s)}] Chiết: {s.dispenserModel} | Lắc: {s.mixerModel} | PC: {s.pcType} | In: QL700
                       </option>
                     ))}
                   </select>
@@ -332,7 +333,7 @@ export default function WorkflowModal({
                     <option value="">-- Chọn bộ máy đang lắp đặt tại NPP ({withdrawalSetOptions.length}) --</option>
                     {withdrawalSetOptions.map(s => (
                       <option key={s.setCode} value={s.setCode}>
-                        [{s.setCode}] tại {s.nppName} (Chiết: {s.dispenserModel})
+                        [{displayEquipmentCode(s)}] tại {s.nppName} (Chiết: {s.dispenserModel})
                       </option>
                     ))}
                   </select>
@@ -400,7 +401,7 @@ export default function WorkflowModal({
                     <option value="">-- Chọn bộ máy cần điều chuyển ({transferSourceOptions.length}) --</option>
                     {transferSourceOptions.map(s => (
                       <option key={s.setCode} value={s.setCode}>
-                        [{s.setCode}] Đang ở: {s.nppName} ({s.region})
+                        [{displayEquipmentCode(s)}] Đang ở: {s.nppName} ({s.region})
                       </option>
                     ))}
                   </select>

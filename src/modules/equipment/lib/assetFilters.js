@@ -1,9 +1,10 @@
 import { matchesSearch, matchesDateRange } from '../../../shared/workspace/workspaceFilters.js';
 import { isRepairAwaitingReturn } from '../../repairs/lib/repairClassification.js';
+import { displayEquipmentCode } from './equipmentCodes.js';
 
 export function naturalAssetOrder(a, b, key = 'id') {
-  return String(a?.[key] || a?.id || a?.setCode || '').localeCompare(
-    String(b?.[key] || b?.id || b?.setCode || ''), undefined, { numeric: true, sensitivity: 'base' });
+  const code = row => ['id', 'setCode'].includes(key) ? displayEquipmentCode(row) : String(row?.[key] || displayEquipmentCode(row));
+  return code(a).localeCompare(code(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 
 export function indexRepairStatuses(tickets) {
@@ -28,7 +29,7 @@ export function filterAssetSets(sets, distributors, repairIndex, filters, today)
     if (filters.status !== 'ALL' && set.status !== filters.status) return false;
     if (filters.province !== 'ALL' && (set.province || npp?.province) !== filters.province) return false;
     if (filters.owner !== 'ALL' && set.technician !== filters.owner) return false;
-    if (!matchesSearch(filters.search, [set.setCode, set.nppName, set.dispenserSerial, set.mixerSerial,
+    if (!matchesSearch(filters.search, [displayEquipmentCode(set), set.setCode, set.nppName, set.dispenserSerial, set.mixerSerial,
       set.computerSerial, set.printerSerial, set.province, set.region, npp?.phone])) return false;
     if (!matchesDateRange(set.installDate || set.installedDate, filters.from, filters.to)) return false;
     if (filters.quick === 'ALL') return true;
@@ -48,7 +49,7 @@ export function filterAssetDevices(list, search, status, sort) {
       FREE: !item.isAssigned && !item.setCode, DOI_TRA_MOI: item.status === 'Đã đổi trả máy mới',
       DOI_TRA_CU: ['Đổi trả máy cũ', 'Đã đổi trả máy cũ'].includes(item.status) };
     return (Object.hasOwn(flags, status) ? flags[status] : item.status === status)
-      && matchesSearch(search, [item.id, item.model, item.serial, item.type, item.specs, item.os, item.setCode]);
+      && matchesSearch(search, [displayEquipmentCode(item), item.id, item.model, item.serial, item.type, item.specs, item.os, item.setCode]);
   }).sort((a, b) => {
     if (sort === 'NEWEST') {
       const difference = Date.parse(b.updatedAt || b.createdAt || '') - Date.parse(a.updatedAt || a.createdAt || '');

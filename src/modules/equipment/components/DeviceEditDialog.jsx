@@ -1,5 +1,6 @@
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
 import React from 'react';
+import { displayEquipmentCode, hasEditableDeviceCode } from '../lib/equipmentCodes.js';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
 import { Camera } from 'lucide-react';
 
@@ -11,7 +12,7 @@ export default function DeviceEditDialog({ closeDeviceEditor, deviceDraft, editF
             <div className="modal-content" style={{ maxWidth: '580px' }}>
               <div className="modal-header">
                 <h3 style={{ fontWeight: '800' }}>
-                  Chỉnh Sửa Thông Tin {editingDevice.category === 'computer' ? `Máy Tính [Mã: ${editFormData.id}]` : `Thiết Bị [${editFormData.serial || 'Không seri'}]`}
+                  Chỉnh sửa thiết bị [{displayEquipmentCode(editingDevice.data)}]
                 </h3>
                 <button className="btn btn-secondary btn-sm" disabled={isSavingDevice} onClick={closeDeviceEditor}>✕</button>
               </div>
@@ -63,14 +64,15 @@ export default function DeviceEditDialog({ closeDeviceEditor, deviceDraft, editF
                   {/* ROW 2: MÃ QL & TÌNH TRẠNG KỸ THUẬT */}
                   <div className="responsive-form-grid">
                     <div className="form-group">
-                      <label className="form-label">Mã Quản Lý (Nội bộ)</label>
+                      <label className="form-label" htmlFor="edit-device-management-code">Mã quản lý</label>
                       <input
+                        id="edit-device-management-code"
                         type="text"
                         className="form-input"
                         required
-                        value={editFormData.id || ''}
-                        readOnly
-                        aria-readonly="true"
+                        value={editFormData.managementCode ?? displayEquipmentCode(editingDevice.data)}
+                        onChange={e => setEditFormData({ ...editFormData, managementCode: e.target.value })}
+                        readOnly={!hasEditableDeviceCode(editingDevice.category)}
                       />
                     </div>
 
@@ -204,7 +206,7 @@ export default function DeviceEditDialog({ closeDeviceEditor, deviceDraft, editF
                             <option value="">-- Chọn bộ máy / NPP --</option>
                             {systemSets.map(s => (
                               <option key={s.setCode} value={s.setCode}>
-                                {s.setCode} — {s.nppName || 'Kho Trung Tâm'}
+                                {displayEquipmentCode(s)} — {s.nppName || 'Kho Trung Tâm'}
                               </option>
                             ))}
                           </select>

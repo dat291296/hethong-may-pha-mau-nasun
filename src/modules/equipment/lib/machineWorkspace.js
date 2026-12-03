@@ -1,14 +1,17 @@
+import { displaySetCode } from './equipmentCodes.js';
+
 export function resolveMachineCode(sets, value) {
   const code = String(value || '').trim().toLocaleLowerCase('vi');
   if (!code || code.length > 160) return null;
-  const matches = sets.filter(machine => String(machine.setCode || '').trim().toLocaleLowerCase('vi') === code);
+  const matches = sets.filter(machine => displaySetCode(machine).trim().toLocaleLowerCase('vi') === code);
   return matches.length === 1 ? matches[0] : null;
 }
 
 export function resolveMachine(sets, value) {
   const query = String(value || '').trim().toLocaleLowerCase('vi');
   if (!query || query.length > 160) return null;
-  const matches = sets.filter(set => ['setCode', 'dispenserSerial', 'mixerSerial', 'computerSerial', 'printerSerial'].some(key => String(set[key] || '').trim().toLocaleLowerCase('vi') === query));
+  const matches = sets.filter(set => [displaySetCode(set), set.setCode, set.dispenserSerial, set.mixerSerial, set.computerSerial, set.printerSerial]
+    .some(code => String(code || '').trim().toLocaleLowerCase('vi') === query));
   return matches.length === 1 ? matches[0] : null;
 }
 
