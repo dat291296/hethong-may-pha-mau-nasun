@@ -34,7 +34,8 @@ import { resolveScannedCode } from '../modules/distributors/lib/resolveScannedCo
 import { hasPermission } from '../shared/security/rbac.js';
 
 import { useNpps } from '../modules/distributors/hooks/useNpps.js';
-import { useAssets, generateNextSetCode } from '../modules/equipment/hooks/useAssets.js';
+import { useAssets } from '../modules/equipment/hooks/useAssets.js';
+import { displayEquipmentCode, findEquipmentForImport } from '../modules/equipment/lib/equipmentCodes.js';
 import { useRepairs } from '../modules/repairs/hooks/useRepairs.js';
 import { isRepairAwaitingProcessing } from '../modules/repairs/lib/repairClassification.js';
 import AppSettings from '../shared/components/AppSettings.jsx';
@@ -625,6 +626,11 @@ function AppWorkspace() {
     return addStockDevice(category, newDeviceData);
   };
 
+  const matchSpreadsheetDevice = (item, devices) => {
+    const existing = findEquipmentForImport(devices, item.id, 'id');
+    return existing ? { ...item, id: existing.id, managementCode: existing.managementCode, isAssigned: existing.isAssigned, setCode: existing.setCode } : item;
+  };
+
   const handleAssembleSet = async (newCombo) => {
     let assignedSets = systemSets;
     if (newCombo.nppId && isSupabaseConfigured) {
@@ -641,7 +647,7 @@ function AppWorkspace() {
     const pc = computers.find(c => c.id === newCombo.computerId);
     const prn = printers.find(p => p.id === newCombo.printerId);
 
-    const setCode = newCombo.setCode?.trim() || generateNextSetCode(systemSets);
+    const setCode = `SET-ID-${newCombo.operationId}`;
 
     const newSetObj = {
       set_code: setCode,
@@ -675,11 +681,12 @@ function AppWorkspace() {
     };
 
     try {
-      await assembleSet(newSetObj);
+      const result = await assembleSet(newSetObj);
       if (!isSupabaseConfigured && disp) await editDevice('dispensers', disp.id, { is_assigned: true, set_code: setCode });
       if (!isSupabaseConfigured && mix) await editDevice('mixers', mix.id, { is_assigned: true, set_code: setCode });
       if (!isSupabaseConfigured && pc) await editDevice('computers', pc.id, { is_assigned: true, set_code: setCode });
       if (!isSupabaseConfigured && prn) await editDevice('printers', prn.id, { is_assigned: true, set_code: setCode });
+      return result;
     } catch (err) {
       console.error(err);
       throw err;
@@ -1345,7 +1352,7 @@ function AppWorkspace() {
             return result;
           }}
           onImportDispensers={async (newItems) => {
-            const result = await importDevices('dispenser', newItems);
+            const result = await importDevices('dispenser', newItems.map(item => matchSpreadsheetDevice(item, dispensers)));
             await addAuditLog({
               type: 'IMPORT EXCEL – MÁY CHIẾT',
               setCode: '—', nppId: '—',
@@ -1358,7 +1365,7 @@ function AppWorkspace() {
             return result;
           }}
           onImportMixers={async (newItems) => {
-            const result = await importDevices('mixer', newItems);
+            const result = await importDevices('mixer', newItems.map(item => matchSpreadsheetDevice(item, mixers)));
             await addAuditLog({
               type: 'IMPORT EXCEL – MÁY LẮC',
               setCode: '—', nppId: '—',
@@ -1371,7 +1378,7 @@ function AppWorkspace() {
             return result;
           }}
           onImportComputers={async (newItems) => {
-            const result = await importDevices('computer', newItems);
+            const result = await importDevices('computer', newItems.map(item => matchSpreadsheetDevice(item, computers)));
             await addAuditLog({
               type: 'IMPORT EXCEL – MÁY TÍNH',
               setCode: '—', nppId: '—',
@@ -1408,12 +1415,15 @@ function AppWorkspace() {
           }}
           onImportSystemSets={async (newItems) => {
             const normalizedItems = newItems.map((item) => {
+              const existing = findEquipmentForImport(systemSets, item.setCode, 'setCode');
               const npp = npps.find(entry => entry.name?.trim().toLowerCase() === item.nppName?.trim().toLowerCase());
               const dispenser = dispensers.find(entry => entry.serial?.trim().toLowerCase() === item.dispenserSerial?.trim().toLowerCase());
               const mixer = mixers.find(entry => entry.serial?.trim().toLowerCase() === item.mixerSerial?.trim().toLowerCase());
               const printer = printers.find(entry => entry.serial?.trim().toLowerCase() === item.printerSerial?.trim().toLowerCase());
               return {
                 ...item,
+                setCode: existing?.setCode || item.setCode,
+                managementCode: existing?.managementCode,
                 nppId: npp?.id || null,
                 dispenserId: dispenser?.id || null,
                 mixerId: mixer?.id || null,
@@ -1421,7 +1431,7 @@ function AppWorkspace() {
               };
             });
             const result = await importSystemSets(normalizedItems);
-            await addAuditLog({ type: 'IMPORT EXCEL – BỘ MÁY', setCode: '—', nppId: '—', nppName: `Đã import ${normalizedItems.length} bộ máy`, serialList: normalizedItems.map(item => item.setCode).join(', '), technician: 'Hệ thống – Import Excel', reason: 'Nhập bộ máy từ Excel', notes: 'Dữ liệu được gộp theo mã bộ máy, không xóa dữ liệu đang có' });
+            await addAuditLog({ type: 'IMPORT EXCEL – BỘ MÁY', setCode: '—', nppId: '—', nppName: `Đã import ${normalizedItems.length} bộ máy`, serialList: newItems.map(displayEquipmentCode).join(', '), technician: 'Hệ thống – Import Excel', reason: 'Nhập bộ máy từ Excel', notes: 'Dữ liệu được gộp theo mã bộ máy, không xóa dữ liệu đang có' });
             return result;
           }}
           onClose={() => setShowImportModal(false)}

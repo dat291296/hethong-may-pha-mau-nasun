@@ -1,3 +1,5 @@
+import { nextEquipmentCode } from './equipmentCodes.js';
+
 const categories = { dispensers: 'dispenser', mixers: 'mixer', computers: 'computer', printers: 'printer' };
 
 export function summarizeInventory({ systemSets = [], ...devices }) {
@@ -15,25 +17,7 @@ export function summarizeInventory({ systemSets = [], ...devices }) {
     totalSets: systemSets.length + completeFromLooseDevices };
 }
 
-export function nextWarehouseId(category, devices = []) {
-  const prefix = { dispenser: 'DISP', mixer: 'MIXE', computer: 'COMP', printer: 'PRIN' }[category];
-  if (!prefix) throw new Error('Unknown device category');
-  const legacyPrefixes = { dispenser: ['DISP'], mixer: ['MIXE', 'MIX'], computer: ['COMP', 'PC'], printer: ['PRIN', 'PRN'] }[category];
-  const acceptedPrefixes = new Set(legacyPrefixes.map(value => value.toUpperCase()));
-  const used = new Set(devices.reduce((numbers, device) => {
-    const id = String(device.id || '').trim().toUpperCase();
-    const match = id.match(/^([A-Z]+)-(\d+)$/);
-    const number = match
-      ? (acceptedPrefixes.has(match[1]) ? Number(match[2]) : 0)
-      : (/^\d+$/.test(id) ? Number(id) : 0);
-    if (Number.isSafeInteger(number) && number >= 1 && number <= 999) numbers.push(number);
-    return numbers;
-  }, []));
-  for (let number = 1; number <= 999; number += 1) {
-    if (!used.has(number)) return `${prefix}-${String(number).padStart(3, '0')}`;
-  }
-  throw new Error('Device numbering limit reached');
-}
+export const nextWarehouseId = nextEquipmentCode;
 
 export function inventoryLinkIssues({ systemSets = [], ...devices }) {
   const issues = [];

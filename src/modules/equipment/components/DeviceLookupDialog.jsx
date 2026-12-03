@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import React from 'react';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
 import { X, Cpu, Printer, Wrench, Monitor } from 'lucide-react';
@@ -14,12 +15,12 @@ export default function DeviceLookupDialog({ category, device, assignedSet, onCl
   const metadata = DEVICE_LABELS[category] || { label: 'Thiết bị', icon: Cpu };
   const Icon = metadata.icon;
   const details = [
-    ['Mã quản lý', device.id],
+    ['Mã quản lý', displayEquipmentCode(device)],
     ['Model', device.model || device.type],
     ['Serial', device.serial],
     ['Trạng thái', device.status],
     ['Kết nối', device.connection || device.network],
-    ['Bộ máy', assignedSet?.setCode || device.setCode || 'Thiết bị trong kho'],
+    ['Bộ máy', displayEquipmentCode(assignedSet) || device.setCode || 'Thiết bị trong kho'],
     ['Nhà phân phối', assignedSet?.nppName || 'Kho tổng / chưa gán'],
     ['Tỉnh / thành', assignedSet?.province || assignedSet?.region],
   ].filter(([, value]) => value !== undefined && value !== null && String(value).trim());

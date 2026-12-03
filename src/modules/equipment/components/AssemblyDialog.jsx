@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { matchesSearch } from '../../../shared/workspace/workspaceFilters.js';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
@@ -24,21 +25,20 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
 
                   {assemblyError && <p className="resource-error" role="alert">{assemblyError}</p>}
                   {existingNppSets.length > 0 && <div className="repair-missing-fields" role="alert">
-                    <strong>{newSetData.nppName} đã có {existingNppSets.length} bộ máy: {existingNppSets.map(item => item.setCode || item.set_code).join(', ')}</strong>
+                    <strong>{newSetData.nppName} đã có {existingNppSets.length} bộ máy: {existingNppSets.map(displayEquipmentCode).join(', ')}</strong>
                     <p>Kiểm tra bộ máy đang sử dụng trước khi ghép thêm để tránh cấp phát nhầm.</p>
                     <label><input type="checkbox" checked={newSetData.confirmAdditionalSet === true} onChange={event => setNewSetData(previous => ({ ...previous, confirmAdditionalSet: event.target.checked }))} /> Tôi xác nhận cần ghép thêm một bộ máy mới cho NPP này</label>
                   </div>}
                   {/* NPP Selector & Set Code */}
                   <div className="responsive-form-grid" style={{ marginBottom: '12px' }}>
                     <div className="form-group">
-                      <label className="form-label">🏷️ Mã Bộ Máy (Tự động tăng dần *)</label>
+                      <label className="form-label" htmlFor="assembly-management-code">Mã bộ máy</label>
                       <input
                         type="text"
+                        id="assembly-management-code"
                         className="form-input"
-                        required
-                        placeholder="VD: SET-2026-003"
-                        value={newSetData.setCode || ''}
-                        onChange={e => setNewSetData({ ...newSetData, setCode: e.target.value })}
+                        value="Cấp tự động khi lưu"
+                        readOnly
                       />
                     </div>
                     <div className="form-group">
@@ -162,7 +162,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                             <option value="">-- Chọn máy chiết ({availDisp.length} máy) --</option>
                             {availDisp.map(d => (
                               <option key={d.id} value={d.id}>
-                                [{d.id}] {d.model} — Seri: {isMissingSerial(d) ? '⚠️ CHƯA CÓ' : d.serial} {isDeviceFree(d) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${d.setCode || d.set_code || ''})`}
+                                [{displayEquipmentCode(d)}] {d.model} — Seri: {isMissingSerial(d) ? '⚠️ CHƯA CÓ' : d.serial} {isDeviceFree(d) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${d.setCode || d.set_code || ''})`}
                               </option>
                             ))}
                           </select>
@@ -183,7 +183,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                             <option value="">-- Chọn máy lắc ({availMix.length} máy) --</option>
                             {availMix.map(m => (
                               <option key={m.id} value={m.id}>
-                                [{m.id}] {m.model} ({m.type || 'Lắc xoay'}) — Seri: {isMissingSerial(m) ? '⚠️ CHƯA CÓ' : m.serial} {isDeviceFree(m) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${m.setCode || m.set_code || ''})`}
+                                [{displayEquipmentCode(m)}] {m.model} ({m.type || 'Lắc xoay'}) — Seri: {isMissingSerial(m) ? '⚠️ CHƯA CÓ' : m.serial} {isDeviceFree(m) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${m.setCode || m.set_code || ''})`}
                               </option>
                             ))}
                           </select>
@@ -204,7 +204,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                             <option value="">-- Chọn máy tính ({availComp.length} máy) --</option>
                             {availComp.map(c => (
                               <option key={c.id} value={c.id}>
-                                [{c.id}] {c.type} ({c.os || 'Win'} | {c.specs || 'N/A'}) {c.status === 'Đã đổi trả máy mới' ? '🔄 [Đã đổi trả máy mới]' : (c.status === 'Đổi trả máy cũ' || c.status === 'Đã đổi trả máy cũ') ? '🔁 [Đổi trả máy cũ]' : ''} {isDeviceFree(c) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${c.setCode || c.set_code || ''})`}
+                                [{displayEquipmentCode(c)}] {c.type} ({c.os || 'Win'} | {c.specs || 'N/A'}) {c.status === 'Đã đổi trả máy mới' ? '🔄 [Đã đổi trả máy mới]' : (c.status === 'Đổi trả máy cũ' || c.status === 'Đã đổi trả máy cũ') ? '🔁 [Đổi trả máy cũ]' : ''} {isDeviceFree(c) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${c.setCode || c.set_code || ''})`}
                               </option>
                             ))}
                           </select>
@@ -225,7 +225,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                             <option value="">-- Chọn máy in QL700 ({availPrn.length} máy) --</option>
                             {availPrn.map(p => (
                               <option key={p.id} value={p.id}>
-                                [{p.id}] {p.model} — Seri: {isMissingSerial(p) ? '⚠️ CHƯA CÓ' : p.serial} {isDeviceFree(p) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${p.setCode || p.set_code || ''})`}
+                                [{displayEquipmentCode(p)}] {p.model} — Seri: {isMissingSerial(p) ? '⚠️ CHƯA CÓ' : p.serial} {isDeviceFree(p) ? '🟢 (Tự do trong kho)' : `🟡 (Đang gán bộ ${p.setCode || p.set_code || ''})`}
                               </option>
                             ))}
                           </select>

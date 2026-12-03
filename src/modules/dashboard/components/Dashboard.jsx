@@ -1,3 +1,4 @@
+import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { useAppSettings } from '../../../shared/components/AppSettings.jsx';
 import { DataLoadingState } from '../../../shared/components/DataState.jsx';
 import { getTicketsForSetOrNpp, getNppTicketStats } from '../lib/repairDashboard.js';
@@ -174,7 +175,7 @@ export default function Dashboard({
       return String(b.setCode || b.id || '').localeCompare(String(a.setCode || a.id || ''), undefined, { numeric: true, sensitivity: 'base' });
     });
   }, [systemSets, allocatedOpen]);
-  const sortedAllocatedSets = useMemo(() => sortedSystemSets.filter(machine => matchesSearch(allocatedSearch, [machine.nppName, machine.nppId, machine.setCode, nppNames.get(machine.nppId)])), [sortedSystemSets, nppNames, allocatedSearch]);
+  const sortedAllocatedSets = useMemo(() => sortedSystemSets.filter(machine => matchesSearch(allocatedSearch, [machine.nppName, machine.nppId, displayEquipmentCode(machine), machine.setCode, nppNames.get(machine.nppId)])), [sortedSystemSets, nppNames, allocatedSearch]);
 
   const totalAllocatedPages = Math.ceil(sortedAllocatedSets.length / dashboardPageSize) || 1;
   const dashboardPage = Math.min(requestedDashboardPage, totalAllocatedPages);
@@ -498,7 +499,7 @@ export default function Dashboard({
 
                 return (
                   <tr key={set.id || set.setCode}>
-                    <td style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>{set.setCode}</td>
+                    <td style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</td>
                     <td style={{ fontWeight: '600' }}>{set.nppName || 'Kho Tổng'}</td>
                     <td>{set.region}</td>
                     <td>
@@ -682,7 +683,7 @@ export default function Dashboard({
               <div className="mobile-card" key={set.id || set.setCode}>
                 <div className="mobile-card-header">
                   <div>
-                    <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{set.setCode}</span>
+                    <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</span>
                     <div className="mobile-card-subtitle">{set.nppName || 'Kho Tổng'} ({set.region})</div>
                   </div>
                   <div>
@@ -1178,7 +1179,7 @@ export default function Dashboard({
                     <span>Lịch Sử Sửa Chữa & Đổi Trả Thiết Bị</span>
                   </h3>
                   <div style={{ fontSize: '0.85rem', color: 'var(--accent-cyan)', fontWeight: '600', marginTop: '2px' }}>
-                    {selectedNppHistory.nppName || 'Kho Tổng'} • Bộ máy: {selectedNppHistory.setCode} ({selectedNppHistory.region})
+                    {selectedNppHistory.nppName || 'Kho Tổng'} • Bộ máy: {displayEquipmentCode(selectedNppHistory)} ({selectedNppHistory.region})
                   </div>
                 </div>
                 <button 

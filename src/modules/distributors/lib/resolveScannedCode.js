@@ -1,4 +1,5 @@
 import { parseScannedPayload } from './qrPayload.js';
+import { displaySetCode } from '../../equipment/lib/equipmentCodes.js';
 
 const deviceSerials = device => [device?.serial, device?.serialNumber, device?.serial_number].filter(Boolean).map(String);
 const setSerials = set => [set?.dispenserSerial, set?.mixerSerial, set?.computerSerial, set?.printerSerial, set?.pcSerial].filter(Boolean).map(String);
@@ -26,7 +27,9 @@ export function resolveScannedCode(rawValue, { npps = [], systemSets = [], devic
   }
   if (parsed.kind === 'npp') npp = npps.find(item => String(item.code || item.storedCode || item.id).toUpperCase() === parsed.value) || null;
   if (parsed.kind === 'set') {
-    sets = systemSets.filter(item => String(item.setCode || item.set_code).toUpperCase() === parsed.value.toUpperCase());
+    const code = parsed.value.toUpperCase();
+    sets = systemSets.filter(item => displaySetCode(item).toUpperCase() === code);
+    if (sets.length > 1) return { error: 'Mã bộ máy trùng ở nhiều hồ sơ. Hãy đối chiếu serial thiết bị.', type: parsed.kind, npp: null, sets: [], device: null };
     highlightedSetCode = sets[0]?.setCode || sets[0]?.set_code || null;
   }
   if (parsed.kind === 'device') {

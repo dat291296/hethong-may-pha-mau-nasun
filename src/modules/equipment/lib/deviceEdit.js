@@ -32,12 +32,13 @@ export function prepareDeviceEdit(category, form, original) {
     isAssigned, setCode: isAssigned ? form.setCode : null };
 }
 
-export async function saveDeviceEdit(runQuery, table, id, updates, revision) {
+export async function saveDeviceEdit(runQuery, table, id, updates, revision, managementCode) {
   if (!revision || !Number.isFinite(Date.parse(revision))) {
     throw Object.assign(new Error('Tải lại thiết bị để lấy phiên bản mới trước khi lưu.'), { code: 'REVISION_REQUIRED' });
   }
-  const result = await runQuery(client => client.rpc('edit_device_atomic', {
+  const result = await runQuery(client => client.rpc(managementCode ? 'edit_device_management_code' : 'edit_device_atomic', {
     p_table: table, p_id: id, p_updates: updates, p_expected_updated_at: revision,
+    ...(managementCode ? { p_management_code: managementCode } : {}),
   }));
   if (['PGRST202', '42883'].includes(result.error?.code)) {
     throw Object.assign(new Error('Database chưa có migration sửa thiết bị an toàn. Nội dung chưa được lưu.'), { code: 'SCHEMA_MIGRATION_REQUIRED' });
