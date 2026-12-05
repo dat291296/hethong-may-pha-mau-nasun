@@ -1,6 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveMachine, maintenanceSteps, maintenanceNotes, matchesDocumentModel } from '../src/modules/equipment/lib/machineWorkspace.js';
+import { resolveMachine, resolveSystemSetDistributorNames, maintenanceSteps, maintenanceNotes, matchesDocumentModel } from '../src/modules/equipment/lib/machineWorkspace.js';
+
+test('all linked sets show the current distributor name by ID without changing stored data', () => {
+  const sets = [
+    { setCode: 'SET-1', nppId: 'NPP-A', nppName: 'Tên cũ', dispenserId: 'DISP-1' },
+    { setCode: 'SET-2', nppId: 'NPP-A', nppName: 'Tên cũ' },
+    { setCode: 'SET-3', nppId: 'NPP-B', nppName: 'Tên cũ' },
+    { setCode: 'SET-4', nppId: null, nppName: 'Tự do trong kho' },
+    { setCode: 'SET-5', nppId: 'NPP-UNAVAILABLE', nppName: 'Tên cũ' },
+  ];
+  const npps = [{ id: 'NPP-A', name: 'Tên mới' }, { id: 'NPP-B', name: 'Tên cũ' }];
+
+  const displayedSets = resolveSystemSetDistributorNames(sets, npps);
+  assert.deepEqual(displayedSets.map(set => set.nppName), ['Tên mới', 'Tên mới', 'Tên cũ', 'Tự do trong kho', 'Tên cũ']);
+  assert.deepEqual(displayedSets[0], { ...sets[0], nppName: 'Tên mới' });
+  assert.equal(sets[0].nppName, 'Tên cũ');
+  assert.equal(displayedSets[2], sets[2]);
+  assert.equal(displayedSets[3], sets[3]);
+  assert.equal(displayedSets[4], sets[4]);
+  assert.deepEqual(resolveSystemSetDistributorNames(sets, []), sets);
+});
 
 test('scanner resolves exact codes and refuses ambiguous serials or partial matches', () => {
   const sets = [{ setCode: 'SET-1', dispenserSerial: 'HERO-20' }, { setCode: 'SET-2', mixerSerial: 'HERO-20' }];

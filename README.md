@@ -33,7 +33,7 @@ NASUN hỗ trợ đội kỹ thuật theo dõi vòng đời bộ máy pha màu t
 | --- | --- |
 | Tổng quan | Theo dõi bộ máy, thiết bị tồn kho, số liệu theo miền và công việc cần xử lý. |
 | Nhà phân phối | Quản lý mã NPP, liên hệ, địa chỉ, miền phụ trách, trạng thái hợp tác và bộ máy liên kết. |
-| Bộ máy và kho thiết bị | Quản lý máy tính, máy chiết, máy lắc, máy in; ghép bộ, theo dõi cấp phát và thiết bị tự do trong kho. |
+| Bộ máy và kho thiết bị | Quản lý máy tính, máy chiết, máy lắc, máy in; ghép bộ, theo dõi cấp phát và thiết bị tự do trong kho. Bộ máy liên kết hiển thị tên hiện tại trong hồ sơ NPP. |
 | Hồ sơ máy | Tra cứu mã quản lý, seri, cấu hình, phần mềm pha màu, phiên bản và thông tin ổn áp. |
 | Xử lý và sửa chữa | Tạo phiếu, giữ bản nháp trên thiết bị, cập nhật nội dung, tiến độ và kết quả xử lý. |
 | Bảo trì | Theo dõi lịch bảo trì và công việc đến hạn hoặc quá hạn. |
