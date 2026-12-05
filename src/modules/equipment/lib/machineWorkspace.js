@@ -1,5 +1,13 @@
 import { displaySetCode } from './equipmentCodes.js';
 
+export function resolveSystemSetDistributorNames(systemSets, npps) {
+  const namesById = new Map(npps.map(npp => [npp.id, npp.name]));
+  return systemSets.map(set => {
+    const currentName = namesById.get(set.nppId);
+    return currentName && currentName !== set.nppName ? { ...set, nppName: currentName } : set;
+  });
+}
+
 export function resolveMachineCode(sets, value) {
   const code = String(value || '').trim().toLocaleLowerCase('vi');
   if (!code || code.length > 160) return null;

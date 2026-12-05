@@ -36,6 +36,7 @@ import { hasPermission } from '../shared/security/rbac.js';
 import { useNpps } from '../modules/distributors/hooks/useNpps.js';
 import { useAssets } from '../modules/equipment/hooks/useAssets.js';
 import { displayEquipmentCode, findEquipmentForImport } from '../modules/equipment/lib/equipmentCodes.js';
+import { resolveSystemSetDistributorNames } from '../modules/equipment/lib/machineWorkspace.js';
 import { useRepairs } from '../modules/repairs/hooks/useRepairs.js';
 import { isRepairAwaitingProcessing } from '../modules/repairs/lib/repairClassification.js';
 import AppSettings from '../shared/components/AppSettings.jsx';
@@ -210,9 +211,10 @@ function AppWorkspace() {
   // Main State via Supabase hooks
   const { npps, setNpps, addNpp, editNpp, deleteNpp, importNpps, fetchNppPhotos, reissueQrToken, hasSnapshot: nppsReady, loading: nppsLoading, error: nppsLoadError, refetch: refetchNpps } = useNpps();
   const {
-    dispensers, setDispensers, mixers, setMixers, computers, printers, setPrinters, systemSets, setSystemSets,
+    dispensers, setDispensers, mixers, setMixers, computers, printers, setPrinters, systemSets: storedSystemSets, setSystemSets,
     addStockDevice, editDevice, editDeviceDetails, saveColorantSlots, deleteDevice, deleteSystemSet, assembleSet, replaceEquipment, updateSystemSet, importDevices, importSystemSets, detailsReady: assetDetailsReady, summaryReady: assetSummaryReady, systemSetsReady, ensureDetails: ensureAssetDetails, loading: assetsLoading, loadError: assetsLoadError, refetch: refetchAssets
   } = useAssets();
+  const systemSets = useMemo(() => resolveSystemSetDistributorNames(storedSystemSets, npps), [storedSystemSets, npps]);
   const replacementHistory=useReplacementEvents();
   const handleReplaceEquipment=async payload=>{
     if(!can('asset:edit'))throw Error('Bạn không có quyền thay thiết bị.');
