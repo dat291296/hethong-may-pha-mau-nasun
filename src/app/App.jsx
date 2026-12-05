@@ -772,10 +772,12 @@ function AppWorkspace() {
             });
           }
         } else {
-          await Promise.allSettled([refetchAssets(), refetchNpps(), refetchAuditLogs()]);
+          // The receipt already confirms the withdrawal. Refresh the lists without holding the form open.
+          void Promise.all([refetchAssets(), refetchNpps(), refetchAuditLogs()])
+            .catch(() => console.warn('[Withdrawal] Background refresh failed'));
+          withdrawalHistory.refresh();
         }
         setWorkflowResult({ mode: 'WITHDRAW', setCode: data.setCode, sourceNpp: workflowData.sourceNppName || targetSet?.nppName || 'NPP', destinationNpp: `Tự do trong kho - ${warehouseRegion}`, queued: Boolean(transaction.queued) });
-        if (!transaction.queued) withdrawalHistory.refresh();
         return;
       }
     } catch (err) {
