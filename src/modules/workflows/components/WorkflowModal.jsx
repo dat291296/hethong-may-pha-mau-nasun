@@ -196,7 +196,7 @@ export default function WorkflowModal({
         photos
       });
     }
-    await draft.clear();
+    await draft.clear().catch(() => console.warn('[Workflow] Draft cleanup failed after submission'));
     onClose();
     } catch(error) {setSaveError(userErrorMessage(error) || 'Không lưu được nghiệp vụ. Bản nháp được giữ nguyên.');}
     finally {submitting.current=false;setBusy(false);}
@@ -488,7 +488,7 @@ export default function WorkflowModal({
             )}
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={closeSafely}>Hủy</button>
             <button type="submit" className="btn btn-primary" disabled={busy || Boolean(draft.existing) || (mode === 'WITHDRAW' && !withdrawalTechnician)}>
-              Xác Nhận Thực Hiện
+              {busy ? 'Đang lưu…' : 'Xác Nhận Thực Hiện'}
             </button>
           </div>
         </form>

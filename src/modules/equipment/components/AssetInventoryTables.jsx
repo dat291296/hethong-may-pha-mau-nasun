@@ -638,9 +638,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
         <div className="glass-panel" style={{ padding: '20px' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '4px' }}>Danh Mục Máy Tính (Case & AIO)</h3>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '10px' }}>
-              Ổn áp do NPP tự trang bị.
-            </span>
             {renderDeviceFilterBar('Máy Tính', computers.length, true)}
           </div>
           {/* Desktop View Table */}
@@ -654,7 +651,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <th>Cấu Hình (Chi Tiết)</th>
                   <th>Tình Trạng Kỹ Thuật</th>
                   <th>Kết Nối Mạng</th>
-                  <th>Ổn Áp (NPP Trang Bị)</th>
                   <th>Tình Trạng Cấp Phát & NPP</th>
                   <th>Thao Tác</th>
                 </tr>
@@ -681,13 +677,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                       )}
                     </td>
                     <td>{item.network}</td>
-                    <td>
-                      {item.stabilizer?.hasStabilizer ? (
-                        <span className="badge badge-success">✓ {item.stabilizer.brand}</span>
-                      ) : (
-                        <span className="badge badge-warning">⚠ Chưa có ổn áp</span>
-                      )}
-                    </td>
                     <td>
                       {(() => {
                         const info = getAssignedInfo(item);
@@ -775,12 +764,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <span className="mobile-card-label">Mạng:</span>
                     <span className="mobile-card-value">{item.network}</span>
                   </div>
-                  <div className="mobile-card-row">
-                    <span className="mobile-card-label">Ổn áp (NPP):</span>
-                    <span className="mobile-card-value">
-                      {item.stabilizer?.hasStabilizer ? <span className="badge badge-success">✓ {item.stabilizer.brand}</span> : <span className="badge badge-warning">⚠ Chưa có ổn áp</span>}
-                    </span>
-                  </div>
                 </div>
                 <div className="mobile-card-actions">
                   <button className="btn btn-secondary btn-sm" onClick={() => handleOpenEditDevice('computer', item)}>
@@ -816,7 +799,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <th>Mã QL</th>
                   <th>Model Máy In</th>
                   <th>Số Seri</th>
-                  <th>Cổng Kết Nối</th>
                   <th>Tình Trạng</th>
                   <th>Tình Trạng Cấp Phát & NPP</th>
                   <th>Thao Tác</th>
@@ -831,7 +813,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     </td>
                     <td style={{ fontWeight: '700' }}>{item.model}</td>
                     <td>{renderIssuedSerial(item)}</td>
-                    <td>{item.connection}</td>
                     <td><span className="badge badge-info">{item.status}</span></td>
                     <td>
                       {(() => {
@@ -883,10 +864,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Mã Quản Lý:</span>
                     <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
-                  </div>
-                  <div className="mobile-card-row">
-                    <span className="mobile-card-label">Kết nối:</span>
-                    <span className="mobile-card-value">{item.connection}</span>
                   </div>
                   <div className="mobile-card-row">
                     <span className="mobile-card-label">Tình trạng cấp phát:</span>
