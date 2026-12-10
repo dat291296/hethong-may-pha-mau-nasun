@@ -45,8 +45,8 @@ BEGIN
     EXECUTE format('SELECT updated_at FROM public.%I WHERE id=$1 AND warehouse_region IS NULL', device_table)
       INTO revision USING prefix;
     IF revision IS NULL THEN RAISE EXCEPTION 'WAREHOUSE_DEFAULT_NOT_NULL:%', device_table; END IF;
-    SELECT value INTO result FROM public.edit_loose_device_warehouse(device_table,prefix,'{}',revision,'Miền Bắc') value;
-    IF result->>'warehouse_region' <> 'Miền Bắc' THEN RAISE EXCEPTION 'WAREHOUSE_INITIAL_WRITE_FAILED:%', device_table; END IF;
+    SELECT value INTO result FROM public.edit_loose_device_warehouse(device_table,prefix,'{"is_assigned":false,"set_code":null}',revision,'Miền Bắc') value;
+    IF result->>'warehouse_region' IS DISTINCT FROM 'Miền Bắc' THEN RAISE EXCEPTION 'WAREHOUSE_INITIAL_WRITE_FAILED:%', device_table; END IF;
     BEGIN
       PERFORM public.edit_loose_device_warehouse(device_table,prefix,'{}',revision,'Miền Trung');
       RAISE EXCEPTION 'WAREHOUSE_STALE_WRITE_ALLOWED';
@@ -55,7 +55,7 @@ BEGIN
       (result->>'updated_at')::timestamptz,'Miền Trung') value;
     SELECT value INTO result FROM public.edit_loose_device_warehouse(device_table,prefix,'{}',
       (result->>'updated_at')::timestamptz,'Miền Nam') value;
-    IF result->>'warehouse_region' <> 'Miền Nam' THEN RAISE EXCEPTION 'WAREHOUSE_TRANSFER_FAILED:%', device_table; END IF;
+    IF result->>'warehouse_region' IS DISTINCT FROM 'Miền Nam' THEN RAISE EXCEPTION 'WAREHOUSE_TRANSFER_FAILED:%', device_table; END IF;
     BEGIN
       PERFORM public.edit_loose_device_warehouse(device_table,prefix,'{}',(result->>'updated_at')::timestamptz,'Toàn Quốc');
       RAISE EXCEPTION 'UNSUPPORTED_WAREHOUSE_ALLOWED';

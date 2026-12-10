@@ -6,12 +6,14 @@ RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN
   IF COALESCE(NEW.is_assigned, false) OR NEW.set_code IS NOT NULL THEN
     NEW.warehouse_region := NULL;
-    RETURN NEW;
-  END IF;
-  IF ((TG_OP = 'INSERT' AND NEW.warehouse_region IS NOT NULL)
+  ELSIF ((TG_OP = 'INSERT' AND NEW.warehouse_region IS NOT NULL)
        OR (TG_OP = 'UPDATE' AND NEW.warehouse_region IS DISTINCT FROM OLD.warehouse_region))
      AND public.get_my_role() IS DISTINCT FROM 'admin' THEN
     RAISE EXCEPTION 'DEVICE_WAREHOUSE_ADMIN_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.warehouse_region IS DISTINCT FROM OLD.warehouse_region THEN
+    -- This trigger runs after trg_updated_*, which otherwise reuses the transaction timestamp.
+    NEW.updated_at := greatest(clock_timestamp(), OLD.updated_at + interval '1 millisecond');
   END IF;
   RETURN NEW;
 END;
@@ -25,7 +27,8 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS warehouse_region text
       CHECK (warehouse_region IN (''Miền Bắc'', ''Miền Trung'', ''Miền Nam''))', target_table);
     EXECUTE format('DROP TRIGGER IF EXISTS guard_loose_device_warehouse ON public.%I', target_table);
-    EXECUTE format('CREATE TRIGGER guard_loose_device_warehouse BEFORE INSERT OR UPDATE OF warehouse_region, is_assigned, set_code
+    EXECUTE format('DROP TRIGGER IF EXISTS zz_guard_loose_device_warehouse ON public.%I', target_table);
+    EXECUTE format('CREATE TRIGGER zz_guard_loose_device_warehouse BEFORE INSERT OR UPDATE OF warehouse_region, is_assigned, set_code
       ON public.%I FOR EACH ROW EXECUTE FUNCTION public.guard_loose_device_warehouse()', target_table);
     EXECUTE format('DROP POLICY IF EXISTS canonical_region_read ON public.%I', target_table);
     EXECUTE format('CREATE POLICY canonical_region_read ON public.%1$I AS RESTRICTIVE FOR SELECT TO authenticated USING (
