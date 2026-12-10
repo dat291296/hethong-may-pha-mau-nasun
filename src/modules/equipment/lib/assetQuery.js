@@ -16,7 +16,7 @@ export function createAssetReadBarrier() {
   };
 }
 
-const deviceBase = 'id,serial,status,is_assigned,set_code,created_at,updated_at';
+const deviceBase = 'id,serial,status,is_assigned,set_code,warehouse_region,created_at,updated_at';
 const setSummary = 'set_code,npp_id,npp_name,region,province,status,dispenser_id,dispenser_model,dispenser_serial,mixer_id,mixer_model,mixer_serial,computer_id,computer_type,computer_serial,printer_id,printer_serial,tinting_software,software_version,agent_status,install_date,last_maintenance_date,next_maintenance_due,technician,salesperson,stabilizer,created_at,updated_at';
 const summaryColumns = {
   dispensers: `${deviceBase},model,management_code`,

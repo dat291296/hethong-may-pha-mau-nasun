@@ -564,6 +564,7 @@ function AppWorkspace() {
       const { sourceId: _ignoredSourceId, expectedRevision, ...deviceUpdates } = updatedData;
       const oldDevice = deviceList.find(d => d.id === sourceId);
       if (!can('asset:edit')) throw new Error('Bạn không có quyền sửa thiết bị.');
+      if (updatedData.warehouseRegion && user?.role !== 'admin') throw new Error('Chỉ quản trị viên được đổi kho thiết bị rời.');
       if (user?.role === 'technician') {
         requireRegionEdit(user, systemSets.find(item => item.setCode === oldDevice?.setCode)?.region);
         if (updatedData.setCode) requireRegionEdit(user, systemSets.find(item => item.setCode === updatedData.setCode)?.region);

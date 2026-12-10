@@ -23,18 +23,19 @@ export function scopeWorkspace(data, region) {
   const { npps = [], systemSets = [] } = data;
   const distributors = new Map(npps.map(item => [item.id, item]));
   const machines = new Map(systemSets.map(item => [item.setCode, item]));
-  const devices = new Map();
+  const slotByTable = { dispensers: 'dispenserId', mixers: 'mixerId', computers: 'computerId', printers: 'printerId' };
+  const devices = new Map(Object.values(slotByTable).map(slot => [slot, new Map()]));
   for (const machine of systemSets) {
-    for (const key of ['dispenserId', 'mixerId', 'computerId', 'printerId']) {
-      if (machine[key]) devices.set(machine[key], machine);
+    for (const [slot, index] of devices) {
+      if (machine[slot]) index.set(machine[slot], machine);
     }
   }
-  const matches = item => {
-    const machine = machines.get(item.setCode) || devices.get(item.id);
+  const matches = (item, table) => {
+    const machine = machines.get(item.setCode) || devices.get(slotByTable[table])?.get(item.id);
     const distributor = distributors.get(item.nppId || machine?.nppId);
     return (normalizeRegion(distributor?.region || machine?.region || item.region) || 'UNASSIGNED') === region;
   };
-  return Object.fromEntries(Object.entries(data).map(([key, rows]) => [key, rows.filter(matches)]));
+  return Object.fromEntries(Object.entries(data).map(([key, rows]) => [key, rows.filter(item => matches(item, key))]));
 }
 
 export function scopeBrand(data, brand) {

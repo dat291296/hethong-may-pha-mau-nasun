@@ -51,3 +51,14 @@ test('technician region is locked for every selection and missing assignments fa
   assert.deepEqual(scopeWorkspace({ npps: points }, selectedWorkspaceRegion(missing, 'ALL')).npps, []);
   assert.equal(selectedWorkspaceRegion({ role: 'admin' }, 'Miền Trung'), 'Miền Trung');
 });
+
+test('loose devices keep their warehouse when identities overlap between categories', () => {
+  const data = {
+    systemSets: [{ setCode: 'S1', mixerId: '001', region: 'Miền Bắc' }],
+    dispensers: [{ id: '001', region: 'Miền Nam' }],
+    mixers: [{ id: '001', setCode: 'S1' }],
+  };
+  assert.deepEqual(scopeWorkspace(data, 'Miền Nam').dispensers, data.dispensers);
+  assert.deepEqual(scopeWorkspace(data, 'Miền Bắc').mixers, data.mixers);
+  assert.deepEqual(scopeWorkspace(data, 'Miền Bắc').dispensers, []);
+});

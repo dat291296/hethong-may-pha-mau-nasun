@@ -377,7 +377,9 @@ export function useAssets() {
     const managementCode = editedCode !== originalCode ? editedCode : undefined;
     const { id: _ignoredId, ...dbUpdates } = mapDeviceToDb({ ...updates, id }, singularCat);
     if (updates.originalSerial !== undefined && updates.serial === updates.originalSerial) delete dbUpdates.serial;
-    const appUpdates = { ...updates, id, isUpdated: true, updatedAt: new Date().toISOString() };
+    const { warehouseRegion, ...formUpdates } = updates;
+    const appUpdates = { ...formUpdates, id, isUpdated: true, updatedAt: new Date().toISOString() };
+    if (warehouseRegion || formUpdates.setCode || formUpdates.isAssigned) appUpdates.region = warehouseRegion || null;
     if (hasEditableDeviceCode(singularCat)) appUpdates.managementCode = editedCode;
 
     if ('is_assigned' in updates) appUpdates.isAssigned = updates.is_assigned;
@@ -387,7 +389,7 @@ export function useAssets() {
     if (isSupabaseConfigured) {
       if (!navigator.onLine) throw createPersistenceError('Cần kết nối mạng để lưu thiết bị và bộ máy đồng thời. Nội dung đang nhập được giữ nguyên.');
       await withAssetWrite(async () => {
-        const acknowledgement = await saveDeviceEdit(query => safeQuery(query, `editDevice:${targetTable}`), targetTable, id, dbUpdates, revision, managementCode);
+        const acknowledgement = await saveDeviceEdit(query => safeQuery(query, `editDevice:${targetTable}`), targetTable, id, dbUpdates, revision, managementCode, warehouseRegion);
         const updatedAt = acknowledgement?.data?.[0]?.updated_at;
         const rows = updateRows(targetTable, previous => previous.map(device => device.id === id
           ? { ...device, ...appUpdates, updatedAt: updatedAt || device.updatedAt } : device));
@@ -684,6 +686,7 @@ function mapDbToDispenser(row) {
     status: row.status, 
     isAssigned: row.is_assigned, 
     setCode: row.set_code,
+    region: row.warehouse_region ?? null,
     createdAt: row.created_at || row.createdAt,
     updatedAt: row.updated_at || row.updatedAt,
     isNew: row.isNew,
@@ -700,6 +703,7 @@ function mapDbToMixer(row) {
     status: row.status, 
     isAssigned: row.is_assigned, 
     setCode: row.set_code,
+    region: row.warehouse_region ?? null,
     createdAt: row.created_at || row.createdAt,
     updatedAt: row.updated_at || row.updatedAt,
     isNew: row.isNew,
@@ -723,7 +727,8 @@ function mapDbToComputer(row) {
     status: row.status || 'Mới 100%',
     network: row.network, 
     isAssigned: row.is_assigned, 
-    setCode: row.set_code, 
+    setCode: row.set_code,
+    region: row.warehouse_region ?? null,
     stabilizer: row.stabilizer || { hasStabilizer: false },
     createdAt: row.created_at || row.createdAt,
     updatedAt: row.updated_at || row.updatedAt,
@@ -740,6 +745,7 @@ function mapDbToPrinter(row) {
     status: row.status, 
     isAssigned: row.is_assigned, 
     setCode: row.set_code,
+    region: row.warehouse_region ?? null,
     createdAt: row.created_at || row.createdAt,
     updatedAt: row.updated_at || row.updatedAt,
     isNew: row.isNew,
