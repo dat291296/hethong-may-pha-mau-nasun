@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { installationPointName } from '../src/modules/distributors/lib/pointTypes.js';
 import { canInstallFromWarehouse, deviceLocation, deviceWarehouseRegion, downtimeLabel, machineWarehouseRegion, machineLocation, summarizeInstalledFleet } from '../src/modules/equipment/lib/machineLifecycle.js';
 
 test('warehouse location follows the machine region even if an old point is still linked', () => {
@@ -65,4 +66,12 @@ test('warehouse filtering keeps installed sets and unmatched assigned equipment 
   assert.equal(deviceWarehouseRegion({ region: 'Miền Bắc' }, { status: 'TRONG_KHO', region: 'Miền Nam' }), 'Miền Nam');
   assert.equal(deviceWarehouseRegion({ isAssigned: true, region: 'Miền Bắc' }), '');
   assert.equal(deviceWarehouseRegion({}), 'UNASSIGNED');
+});
+
+test('C2 can save a custom point name or keep the existing unnamed fallback', () => {
+  const point = { pointType: 'C2', parentNppId: 'NPP-01', contactPerson: 'Lan', address: 'Hà Nội' };
+  assert.equal(installationPointName({ ...point, name: '  Điểm Đông Anh  ' }), 'Điểm Đông Anh');
+  assert.equal(installationPointName({ ...point, name: ' ' }), 'Lan · Hà Nội');
+  assert.equal(installationPointName({ pointType: 'C2' }), 'Điểm C2');
+  assert.equal(installationPointName({ pointType: 'NPP', name: '  NPP Minh Phát  ' }), 'NPP Minh Phát');
 });

@@ -40,6 +40,18 @@ export function requiresRepairReturn(ticket) {
 export function isRepairAwaitingReturn(ticket) {
   return requiresRepairReturn(ticket) && ticket.customerReturnStatus !== 'Đã gửi trả';
 }
+export const REPAIR_AWAITING_RETURN_LABEL = 'NPP chưa gửi trả';
+
+export function repairQueueCounts(tickets) {
+  const counts = { total: tickets.length, pending: 0, awaitingReturn: 0, exchanges: 0 };
+  for (const ticket of tickets) {
+    if (isRepairAwaitingProcessing(ticket)) counts.pending++;
+    if (isRepairAwaitingReturn(ticket)) counts.awaitingReturn++;
+    if (ticket.actionDirection === 'Xuất đổi') counts.exchanges++;
+  }
+  return counts;
+}
+
 export function repairReturnLabel(ticket) {
-  return requiresRepairReturn(ticket) ? (ticket.customerReturnStatus === 'Đã gửi trả' ? 'Đã gửi trả' : 'Chưa gửi trả') : 'Không cần gửi trả';
+  return requiresRepairReturn(ticket) ? (ticket.customerReturnStatus === 'Đã gửi trả' ? 'Đã gửi trả' : REPAIR_AWAITING_RETURN_LABEL) : 'Không cần gửi trả';
 }

@@ -863,7 +863,7 @@ function AppWorkspace() {
     const result = await handleUpdateRegionalSet(set.setCode, { ...updates, expectedRevision: set.updatedAt, requireOnline: true });
     if (result?.queued) throw new Error('Cập nhật đang chờ đồng bộ. Kiểm tra trạng thái trước khi thực hiện bước tiếp theo.');
     if (isDevMode) await addAuditLog({ type: 'VẬN HÀNH BỘ MÁY', setCode: set.setCode, nppId: set.nppId || set.withdrawnPointId,
-      nppName: set.nppName, technician: updates.serviceTechnician || user?.name, notes: updates.lifecycleNote || '' });
+      nppName: set.nppName, technician: user?.name, notes: updates.lifecycleNote || '' });
   };
 
   const handleCompleteMaintenance = async (maintData) => {
@@ -1295,7 +1295,7 @@ function AppWorkspace() {
               )}
               <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} />
               <MachineLifecycleWorkspace sets={regionalData.systemSets} warehouseSets={brandData.systemSets} points={npps} auditLogs={regionalData.auditLogs}
-                technicians={qcUsers} onSave={handleLifecycleUpdate} canEdit={canEditLifecycle} demo={isDevMode}
+                onSave={handleLifecycleUpdate} canEdit={canEditLifecycle} demo={isDevMode}
                 loading={!machinesReady} error={assetsLoadError} />
             </div>
           )}

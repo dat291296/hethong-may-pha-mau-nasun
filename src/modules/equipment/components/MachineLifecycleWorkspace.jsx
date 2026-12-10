@@ -10,7 +10,7 @@ const vietnamTime = new Intl.DateTimeFormat('sv-SE', {
 });
 const inputTime = value => value ? vietnamTime.format(new Date(value)).replace(' ', 'T') : '';
 const parseTime = value => value ? new Date(`${value}:00+07:00`).toISOString() : null;
-const formatTime = value => value ? vietnamTime.format(new Date(value)) : 'Chưa hẹn';
+const formatTime = value => value ? vietnamTime.format(new Date(value)) : '';
 const warehouseActions = {
   WAITING_RECEIPT: [['WAITING_SERVICE', 'Xác nhận đã nhận']],
   WAITING_SERVICE: [['SERVICING', 'Bắt đầu bảo dưỡng']],
@@ -18,11 +18,9 @@ const warehouseActions = {
   SERVICING: [['READY', 'Xác nhận kiểm tra đạt'], ['REJECTED', 'Ghi nhận chưa đạt']],
 };
 
-function LifecycleEditor({ set, technicians, onSave, onClose }) {
+function LifecycleEditor({ set, onSave, onClose }) {
   const [ownership, setOwnership] = useState(set.ownership || '');
   const [condition, setCondition] = useState(set.operatingState || '');
-  const [technician, setTechnician] = useState(set.serviceTechnician || '');
-  const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const installed = hasInstalledPoint(set);
@@ -35,25 +33,22 @@ function LifecycleEditor({ set, technicians, onSave, onClose }) {
     event.preventDefault();
     if (saving) return;
     const values = new FormData(event.currentTarget);
-    const appointment = values.get('appointment') || '';
     const warehouseState = event.nativeEvent.submitter?.value || undefined;
-    if ((warehouseState || appointment !== inputTime(set.serviceAppointmentAt)) && !note.trim()) {
-      setMessage('Nhập lý do đổi hẹn hoặc kết quả thực hiện.');
-      return;
-    }
     setSaving(true);
     setMessage('');
     try {
       const start = isDown || recovered ? parseTime(values.get('stoppedAt')) : set.stoppedAt;
       const end = recovered && start ? parseTime(values.get('restoredAt')) : isDown ? null : set.restoredAt;
       if (recovered && start && (!end || end < start)) throw new Error('Nhập thời điểm máy chạy lại sau mốc ngừng máy.');
-      if (isDown && set.operatingState === 'EXTERNAL_REPAIR' && condition === 'STOPPED' && !note.trim()) throw new Error('Ghi nhận máy đã được trả về điểm và lý do còn ngừng.');
       if ([start, end].some(value => value && Date.parse(value) > Date.now())) throw new Error('Thời điểm ngừng hoặc chạy lại phải là thời gian đã xảy ra.');
-      const updates = { ownership: ownership || null, lifecycleNote: note.trim() };
-      if (warehouseState) updates.warehouseState = warehouseState;
+      const updates = { ownership: ownership || null };
+      if (warehouseState) {
+        updates.warehouseState = warehouseState;
+        // A warehouse transition still requires an audit reason. Preserve existing notes.
+        if (!set.lifecycleNote?.trim()) updates.lifecycleNote = nextActions.find(([state]) => state === warehouseState)?.[1];
+      }
       if (installed) Object.assign(updates, {
         operatingState: condition || null, stoppedAt: start, restoredAt: end,
-        serviceAppointmentAt: parseTime(appointment), serviceTechnician: technician,
       });
       await onSave(set, updates);
       onClose();
@@ -85,21 +80,11 @@ function LifecycleEditor({ set, technicians, onSave, onClose }) {
         {recovered && <label>Hoạt động trở lại (giờ Việt Nam)
           <input className="form-input" type="datetime-local" name="restoredAt" defaultValue={inputTime(set.restoredAt)} />
         </label>}
-        <label>Ngày giờ hẹn xử lý (giờ Việt Nam)
-          <input className="form-input" type="datetime-local" name="appointment" defaultValue={inputTime(set.serviceAppointmentAt)} />
-        </label>
-        <label>Kỹ thuật viên xử lý
-          <select className="form-select" value={technician} onChange={e => setTechnician(e.target.value)}>
-            <option value="">Chưa phân công</option>
-            {technician && !technicians.some(item => item.name === technician) && <option value={technician}>{technician}</option>}
-            {technicians.map(item => <option key={item.id || item.name} value={item.name}>{item.name}</option>)}
-          </select>
-        </label>
+        {set.operatingState === 'EXTERNAL_REPAIR' && condition === 'STOPPED' && <label>
+          <span><input type="checkbox" required /> Xác nhận máy đã được trả về điểm lắp.</span>
+        </label>}
       </>}
     </div>
-    <label>Ghi chú xử lý, lý do đổi hẹn hoặc kết quả kiểm tra
-      <textarea className="form-input" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} />
-    </label>
     {message && <p role="alert" className="resource-error">{message}</p>}
     <div className="lifecycle-actions">
       {nextActions.map(([state, label]) => <button className="btn btn-primary" key={state} value={state} disabled={saving}>{label}</button>)}
@@ -109,7 +94,7 @@ function LifecycleEditor({ set, technicians, onSave, onClose }) {
   </form>;
 }
 
-export default function MachineLifecycleWorkspace({ sets, warehouseSets = sets, points, auditLogs, technicians, onSave, canEdit, demo, loading, error }) {
+export default function MachineLifecycleWorkspace({ sets, warehouseSets = sets, points, auditLogs, onSave, canEdit, demo, loading, error }) {
   const [view, setView] = useState('installed');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState('');
@@ -155,7 +140,6 @@ export default function MachineLifecycleWorkspace({ sets, warehouseSets = sets, 
           <div>{log.reason}</div></li>;
       })}</ul> : <p>Chưa có phiếu thu hồi phù hợp.</p>
     ) : visibleRows.length ? <ul className="lifecycle-list">{visibleRows.map(set => {
-      const overdue = set.serviceAppointmentAt && Date.parse(set.serviceAppointmentAt) < now;
       const down = ['STOPPED', 'EXTERNAL_REPAIR'].includes(set.operatingState);
       return <li key={set.setCode}>
         <div className="lifecycle-item-heading">
@@ -163,12 +147,8 @@ export default function MachineLifecycleWorkspace({ sets, warehouseSets = sets, 
           {canEdit(set) && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(editing === set.setCode ? '' : set.setCode)}>Cập nhật bộ máy {displayEquipmentCode(set)}</button>}
         </div>
         <div>{view === 'stock' ? WAREHOUSE_LABELS[set.warehouseState] || 'Chưa lắp' : OPERATING_LABELS[set.operatingState] || 'Chưa xác nhận vận hành'} · {set.ownership === 'CUSTOMER' ? 'Khách đã mua' : set.ownership === 'COMPANY' ? 'Công ty cấp' : 'Chưa xác nhận sở hữu'}</div>
-        {set.lifecycleNote && <div>{set.lifecycleNote}</div>}
-        {view === 'installed' && <>
-          {(down || set.restoredAt) && <div>{down ? 'Đang ngừng' : 'Lần ngừng gần nhất'} · {downtimeLabel(set, now)}</div>}
-          <div>Hẹn xử lý · {formatTime(set.serviceAppointmentAt)}{overdue && ' · Quá hẹn'}{set.serviceTechnician && ` · ${set.serviceTechnician}`}</div>
-        </>}
-        {editing === set.setCode && <LifecycleEditor key={set.setCode} set={set} technicians={technicians} onSave={onSave} onClose={() => setEditing('')} />}
+        {view === 'installed' && (down || set.restoredAt) && <div>{down ? 'Đang ngừng' : 'Lần ngừng gần nhất'} · {downtimeLabel(set, now)}</div>}
+        {editing === set.setCode && <LifecycleEditor key={set.setCode} set={set} onSave={onSave} onClose={() => setEditing('')} />}
       </li>;
     })}</ul> : <p>Chưa có bộ máy phù hợp.</p>}
   </section>;
