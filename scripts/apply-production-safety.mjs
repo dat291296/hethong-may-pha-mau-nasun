@@ -30,8 +30,9 @@ const lifecycleMigrations = [
 ];
 const migrations = deviceWarehouse ? ['migrations/20261210100000_loose_device_warehouse.sql'] : installationLifecycle ? lifecycleMigrations : equipmentCodes ? ['migrations/20261203090000_equipment_management_codes.sql'] : security ? ['migrations/20261020082117_session_upload_privilege_hardening.sql'] : replacement ? ['migrations/20261019074616_equipment_replacement_history.sql'] : operational ? ['migrations/20261017075603_roadmap_operational_integrity.sql'] : auditOnly ? ['audit_logs_append_only.sql'] : ['sensitive_action_reauthentication.sql', 'technical_document_uploads_migration.sql',
   'technical_storage_recent_auth.sql', 'device_edit_atomic.sql', 'optional_device_serial.sql', 'account_npp_integrity.sql', 'technician_region_write_migration.sql', 'technician_national_read_admin_session.sql', 'trusted_session_revocation.sql', 'revoked_session_write_guard.sql'];
-// Every legacy entry point finishes with the same versioned authorization contract.
-if (!equipmentCodes && !installationLifecycle) {
+// Legacy entry points reapply their authorization contract. Additive DDL must
+// preserve the deployed policies, including later regional read migrations.
+if (!equipmentCodes && !installationLifecycle && !deviceWarehouse) {
   if (!migrations.includes('migrations/20261020082117_session_upload_privilege_hardening.sql')) migrations.push('migrations/20261020082117_session_upload_privilege_hardening.sql');
   migrations.push('migrations/20261028015716_security_upgrade_canonical_guards.sql');
   migrations.push('migrations/20261028063410_security_upgrade_internal_rate_limit_grants.sql');
@@ -41,21 +42,6 @@ if (!equipmentCodes && !installationLifecycle) {
 if (security) migrations.push('migrations/20261102063708_release_withdrawn_equipment.sql');
 const statements = await Promise.all(migrations.map(async name => (await readFile(`supabase/${name}`, 'utf8'))
   .replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '')));
-// Keep the approved staging contract aligned without modifying production policies.
-const stagingWarehouseBaseline = staging && deviceWarehouse ? `
-ALTER POLICY canonical_region_read ON public.distributors USING (public.can_view_region(region));
-ALTER POLICY canonical_region_read ON public.system_sets USING (public.can_view_region(region));
-DO $$ DECLARE target_table text; BEGIN
-  FOREACH target_table IN ARRAY ARRAY['dispensers','mixers','computers','printers'] LOOP
-    EXECUTE format('ALTER POLICY canonical_region_read ON public.%1$I USING (
-      public.get_my_role() IN (''admin'',''viewer'') OR EXISTS
-      (SELECT 1 FROM public.system_sets s WHERE s.set_code=%1$I.set_code AND public.can_view_region(s.region)))', target_table);
-  END LOOP;
-END $$;
-ALTER POLICY canonical_region_read ON public.repair_tickets USING (
-  public.get_my_role() IN ('admin','viewer') OR EXISTS
-  (SELECT 1 FROM public.distributors d WHERE d.id=repair_tickets.npp_id AND public.can_view_region(d.region)));
-` : '';
 const securityContract = (await readFile('scripts/verify-security-upgrade-state.sql', 'utf8'))
   .replace(/^BEGIN READ ONLY;\s*$/gm, '').replace(/^COMMIT;\s*$/gm, '');
 const snapshot = `
@@ -153,7 +139,7 @@ SELECT EXISTS (
 ${migrationSql}
 \endif
 ` : migrationSql;
-child.stdin.end((deviceWarehouse ? (staging ? '\\set VERBOSITY terse\n' : '\\set VERBOSITY verbose\n') : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + stagingWarehouseBaseline + securityContract + verify);
+child.stdin.end((deviceWarehouse ? (staging ? '\\set VERBOSITY terse\n' : '\\set VERBOSITY verbose\n') : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));
