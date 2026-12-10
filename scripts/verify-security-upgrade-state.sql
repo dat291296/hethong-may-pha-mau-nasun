@@ -17,9 +17,15 @@ BEGIN
  END LOOP;
  SELECT pg_get_functiondef('public.can_access_region(text)'::regprocedure) INTO definition;
  IF definition ~ 'Toàn Quốc' OR definition !~* 'has_active_app_session' THEN RAISE EXCEPTION 'SECURITY_REGION_HELPER_DRIFT'; END IF;
+ SELECT pg_get_functiondef('public.can_view_region(text)'::regprocedure) INTO definition;
+ IF definition !~* 'has_active_app_session' OR definition !~* 'target_region\s*=\s*public\.get_my_region\(\)'
+   OR definition ~* '''technician''' OR definition ~* '''Toàn Quốc''' THEN
+  RAISE EXCEPTION 'SECURITY_REGIONAL_READ_HELPER_DRIFT';
+ END IF;
  FOREACH table_name IN ARRAY ARRAY['distributors','system_sets','dispensers','mixers','computers','printers','repair_tickets'] LOOP
   IF NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=table_name
-    AND p.policyname='canonical_region_read' AND p.permissive='RESTRICTIVE') THEN
+    AND p.policyname='canonical_region_read' AND p.permissive='RESTRICTIVE' AND p.cmd='SELECT'
+    AND p.qual LIKE '%can_view_region%') THEN
    RAISE EXCEPTION 'SECURITY_REGION_POLICY_DRIFT:%',table_name;
   END IF;
  END LOOP;

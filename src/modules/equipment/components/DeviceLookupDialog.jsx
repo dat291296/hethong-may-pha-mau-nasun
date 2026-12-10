@@ -1,4 +1,4 @@
-import { machineLocation } from '../lib/machineLifecycle.js';
+import { deviceLocation } from '../lib/machineLifecycle.js';
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import React from 'react';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
@@ -22,7 +22,7 @@ export default function DeviceLookupDialog({ category, device, assignedSet, onCl
     ['Trạng thái', device.status],
     ['Kết nối', device.connection || device.network],
     ['Bộ máy', displayEquipmentCode(assignedSet) || device.setCode || 'Thiết bị trong kho'],
-    ['Vị trí hiện tại', assignedSet ? machineLocation(assignedSet) : 'Chưa gán bộ máy'],
+    ['Vị trí hiện tại', deviceLocation(device, assignedSet)],
   ].filter(([, value]) => value !== undefined && value !== null && String(value).trim());
 
   return (

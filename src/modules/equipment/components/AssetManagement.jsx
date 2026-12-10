@@ -1,6 +1,6 @@
-import { machineLocation } from '../lib/machineLifecycle.js';
+import { deviceLocation, deviceWarehouseRegion, machineWarehouseRegion, warehouseLabel, WAREHOUSE_REGIONS } from '../lib/machineLifecycle.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
-import { filterAssetSets, filterAssetDevices, indexRepairStatuses, naturalAssetOrder } from '../lib/assetFilters.js';
+import { filterAssetSets, filterAssetDevices, naturalAssetOrder } from '../lib/assetFilters.js';
 import AssetInventoryTables from './AssetInventoryTables.jsx';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { assignedSetsForNpp, assertInstallationPointAvailable } from '../lib/assemblyGuard.js';
@@ -134,7 +134,6 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
   useEffect(()=>{if(!globalSearch)return;const target=[['dispensers',dispensers],['mixers',mixers],['computers',computers],['printers',printers]].find(([,list])=>list.some(device=>device.id===globalSearch));if(target)setActiveSubTab(target[0]);},[globalSearch,dispensers,mixers,computers,printers]);
   useWorkspaceScroll('assets');
   const [modelFilter, setModelFilter] = useWorkspaceState('assets:model', 'ALL');
-  const [statusFilter, setStatusFilter] = useWorkspaceState('assets:status', 'ALL');
   const [provinceFilter, setProvinceFilter] = useWorkspaceState('assets:province', 'ALL');
   const [ownerFilter, setOwnerFilter] = useWorkspaceState('assets:owner', 'ALL');
   const [dateFrom, setDateFrom] = useWorkspaceState('assets:from', '');
@@ -144,9 +143,8 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     if (targetSetFound) {
       setActiveSubTab('comboSets');
       setModelFilter('ALL');
-      setStatusFilter('ALL');
     }
-  }, [globalSearch, targetSetFound, setModelFilter, setStatusFilter]);
+  }, [globalSearch, targetSetFound, setModelFilter]);
   const [currentPage, setCurrentPage] = useWorkspaceState('assets:page', 1);
   const [pageSize, setPageSize] = useState(10);
   const [isMobileViewport, setIsMobileViewport] = useState(() => window.matchMedia('(max-width: 768px)').matches);
@@ -173,25 +171,25 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
   const [deviceSort, setDeviceSort] = useState('DEFAULT'); // 'DEFAULT' | 'NEWEST'
 
   // Reset pagination on tab or filter change
-  const initialFilters = React.useRef(`${activeSubTab}:${modelFilter}:${statusFilter}:${searchTerm}:${deviceSort}:${provinceFilter}:${ownerFilter}:${dateFrom}:${dateTo}`);
+  const initialFilters = React.useRef(`${activeSubTab}:${modelFilter}:${searchTerm}:${deviceSort}:${provinceFilter}:${ownerFilter}:${dateFrom}:${dateTo}`);
   useEffect(() => {
-    const signature = `${activeSubTab}:${modelFilter}:${statusFilter}:${searchTerm}:${deviceSort}:${provinceFilter}:${ownerFilter}:${dateFrom}:${dateTo}`;
+    const signature = `${activeSubTab}:${modelFilter}:${searchTerm}:${deviceSort}:${provinceFilter}:${ownerFilter}:${dateFrom}:${dateTo}`;
     if (initialFilters.current === signature) return;
     initialFilters.current = signature;
     setCurrentPage(1);
-  }, [activeSubTab, modelFilter, statusFilter, searchTerm, deviceSort, provinceFilter, ownerFilter, dateFrom, dateTo, setCurrentPage]);
+  }, [activeSubTab, modelFilter, searchTerm, deviceSort, provinceFilter, ownerFilter, dateFrom, dateTo, setCurrentPage]);
 
   // Helper to find assigned set & NPP info for any device item
   const getAssignedInfo = (item) => {
     const isAssigned = item.isAssigned || !!item.setCode;
     if (!isAssigned) {
-      return { isAssigned: false, setCode: '—', nppName: null };
+      return { isAssigned: false, setCode: '—', location: deviceLocation(item) };
     }
-    const assignedSet = systemSets.find(s => s.setCode === item.setCode);
+    const assignedSet = fullCatalog.systemSets.find(set => set.setCode === item.setCode);
     return {
       isAssigned: true,
       setCode: displayEquipmentCode(assignedSet) || item.setCode || '—',
-      nppName: assignedSet ? machineLocation(assignedSet, npps.find(point => point.id === assignedSet.nppId)) : 'Chưa xác nhận vị trí'
+      location: deviceLocation(item, assignedSet, fullCatalog.npps.find(point => point.id === assignedSet?.nppId))
     };
   };
 
@@ -217,8 +215,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     openedSearch.current = globalSearch;
     onProfileRestored?.();
   }, [initialProfile, systemSets, globalSearch, onProfileRestored]);
-  const [quickFilter, setQuickFilter] = useState(initialFilter);
-  useEffect(() => { setQuickFilter(initialFilter); }, [initialFilter]);
+  const [warehouse, setWarehouse] = useState('ALL');
   const [scanError, setScanError] = useState('');
   const [scanInput, setScanInput] = useState('');
   const [showManualScan, setShowManualScan] = useState(false);
@@ -233,8 +230,6 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     }
     return index;
   }, [dispensers, mixers, computers, printers]);
-  const initialQuickFilter = React.useRef(quickFilter);
-  useEffect(() => { if (initialQuickFilter.current === quickFilter) return; initialQuickFilter.current = quickFilter; setCurrentPage(1); }, [quickFilter, setCurrentPage]);
   useEffect(() => {
     if (!globalSearch) { openedSearch.current = ''; return; }
     if (openedSearch.current === globalSearch) return;
@@ -714,26 +709,59 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     return <span className="badge badge-danger" title="Thiết bị đã cấp phát nhưng chưa có số seri" style={{ fontSize: '0.72rem' }}>⚠️ Chưa có seri</span>;
   };
 
-  const repairStatusIndex = React.useMemo(() => indexRepairStatuses(repairTickets), [repairTickets]);
   const today = new Date().toLocaleDateString('en-CA');
-  const filteredSets = React.useMemo(() => filterAssetSets(systemSets, npps, repairStatusIndex, {
-    model: modelFilter, status: statusFilter, province: provinceFilter, owner: ownerFilter,
-    search: searchTerm, quick: quickFilter, from: dateFrom, to: dateTo,
-  }, today), [systemSets, npps, repairStatusIndex, modelFilter, statusFilter, provinceFilter, ownerFilter, searchTerm, quickFilter, dateFrom, dateTo, today]);
-  const sortedDispensers = React.useMemo(() => filterAssetDevices(dispensers, searchTerm, statusFilter, deviceSort), [dispensers, searchTerm, statusFilter, deviceSort]);
-  const sortedMixers = React.useMemo(() => filterAssetDevices(mixers, searchTerm, statusFilter, deviceSort), [mixers, searchTerm, statusFilter, deviceSort]);
-  const sortedComputers = React.useMemo(() => filterAssetDevices(computers, searchTerm, statusFilter, deviceSort), [computers, searchTerm, statusFilter, deviceSort]);
-  const sortedPrinters = React.useMemo(() => filterAssetDevices(printers, searchTerm, statusFilter, deviceSort), [printers, searchTerm, statusFilter, deviceSort]);
+  const matchingSets = React.useMemo(() => filterAssetSets(systemSets, npps, null, {
+    model: modelFilter, status: 'ALL', province: provinceFilter, owner: ownerFilter,
+    search: searchTerm, quick: 'ALL', from: dateFrom, to: dateTo,
+  }, today), [systemSets, npps, modelFilter, provinceFilter, ownerFilter, searchTerm, dateFrom, dateTo, today]);
+  const matchingDispensers = React.useMemo(() => filterAssetDevices(dispensers, searchTerm, 'ALL', deviceSort), [dispensers, searchTerm, deviceSort]);
+  const matchingMixers = React.useMemo(() => filterAssetDevices(mixers, searchTerm, 'ALL', deviceSort), [mixers, searchTerm, deviceSort]);
+  const matchingComputers = React.useMemo(() => filterAssetDevices(computers, searchTerm, 'ALL', deviceSort), [computers, searchTerm, deviceSort]);
+  const matchingPrinters = React.useMemo(() => filterAssetDevices(printers, searchTerm, 'ALL', deviceSort), [printers, searchTerm, deviceSort]);
+
+  const catalogBySetCode = new Map(fullCatalog.systemSets.map(set => [set.setCode, set]));
+  const matchesWarehouse = region => warehouse === 'ALL' || region === warehouse;
+  const allMatchedDevices = { dispensers: matchingDispensers, mixers: matchingMixers, computers: matchingComputers, printers: matchingPrinters };
+  const matchedWarehouseRows = activeSubTab === 'comboSets' ? matchingSets : allMatchedDevices[activeSubTab];
+  const warehouseForDevice = item => deviceWarehouseRegion(item, item.setCode ? catalogBySetCode.get(item.setCode) : undefined);
+  const warehouseForRow = activeSubTab === 'comboSets' ? machineWarehouseRegion : warehouseForDevice;
+  const warehouseCounts = new Map();
+  for (const row of matchedWarehouseRows) {
+    const region = warehouseForRow(row);
+    if (region) warehouseCounts.set(region, (warehouseCounts.get(region) ?? 0) + 1);
+  }
+  const warehouseOptions = [
+    { value: 'ALL', label: 'Mọi vị trí', count: matchedWarehouseRows.length },
+    ...WAREHOUSE_REGIONS.filter(region => user.role !== 'technician' || region === user.managedRegion).map(region => ({
+      value: region, label: warehouseLabel(region), count: warehouseCounts.get(region) ?? 0,
+    })),
+    ...(user.role === 'technician' ? [] : [{ value: 'UNASSIGNED', label: 'Chưa rõ kho', count: warehouseCounts.get('UNASSIGNED') ?? 0 }]),
+  ];
+  const filteredSets = matchingSets.filter(set => matchesWarehouse(machineWarehouseRegion(set)));
+  const sortedDispensers = matchingDispensers.filter(item => matchesWarehouse(warehouseForDevice(item)));
+  const sortedMixers = matchingMixers.filter(item => matchesWarehouse(warehouseForDevice(item)));
+  const sortedComputers = matchingComputers.filter(item => matchesWarehouse(warehouseForDevice(item)));
+  const sortedPrinters = matchingPrinters.filter(item => matchesWarehouse(warehouseForDevice(item)));
   const activeListCount = ({ comboSets: filteredSets.length, dispensers: sortedDispensers.length, mixers: sortedMixers.length, computers: sortedComputers.length, printers: sortedPrinters.length })[activeSubTab] || 0;
   const hasNextPage = currentPage * pageSize < activeListCount;
   const loadNextPage = React.useCallback(() => {
     if (window.matchMedia('(max-width: 768px)').matches) setCurrentPage(page => page * pageSize < activeListCount ? page + 1 : page);
   }, [activeListCount, pageSize, setCurrentPage]);
 
-  const renderDeviceFilterBar = (categoryName, totalCount, isComputer = false) => {
-    const rows = categoryName === 'Máy Chiết' ? sortedDispensers : categoryName === 'Máy Lắc' ? sortedMixers : isComputer ? sortedComputers : sortedPrinters;
-    return <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder={`Tìm ${categoryName.toLocaleLowerCase('vi')}, mã, seri…`} count={rows.length} fields={[{key:'status',label:'Tình trạng',value:statusFilter,onChange:setStatusFilter,options:uniqueOptions(['NEW','UPDATED','ASSIGNED','FREE','Mới 100%','Đang chạy tốt','Cần bảo trì',...(isComputer ? ['DOI_TRA_MOI','DOI_TRA_CU'] : [])]).map(option=>({...option,label:({NEW:'Mới thêm',UPDATED:'Mới chỉnh sửa',ASSIGNED:'Đã gán bộ máy',FREE:'Tự do trong kho',DOI_TRA_MOI:'Đã đổi trả máy mới',DOI_TRA_CU:'Đổi trả máy cũ'})[option.value] || option.label}))},{key:'sort',label:'Sắp xếp',defaultValue:'DEFAULT',allLabel:'Mã quản lý (A–Z)',value:deviceSort,onChange:setDeviceSort,options:[{value:'NEWEST',label:'Mới cập nhật'}]}]} onReset={()=>{setSearchTerm('');setStatusFilter('ALL');setDeviceSort('DEFAULT');}}/>;
+  const resetInventoryFilters = () => {
+    setSearchTerm(''); setWarehouse('ALL'); setModelFilter('ALL');
+    setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); setDeviceSort('DEFAULT');
   };
+  const setFields = [
+    { key: 'province', label: 'Tỉnh / thành', value: provinceFilter, onChange: setProvinceFilter, options: uniqueOptions([...systemSets.map(item => item.province), ...npps.map(item => item.province)]) },
+    { key: 'owner', label: 'Kỹ thuật viên', value: ownerFilter, onChange: setOwnerFilter, options: uniqueOptions(systemSets.map(item => item.technician)) },
+    { key: 'model', label: 'Máy chiết', value: modelFilter, onChange: setModelFilter, options: uniqueOptions(systemSets.map(item => item.dispenserModel)) },
+    { key: 'from', label: 'Ngày lắp đặt · từ', type: 'date', defaultValue: '', value: dateFrom, onChange: setDateFrom },
+    { key: 'to', label: 'Ngày lắp đặt · đến', type: 'date', defaultValue: '', value: dateTo, onChange: setDateTo },
+  ];
+  const deviceFields = [
+    { key: 'sort', label: 'Sắp xếp', defaultValue: 'DEFAULT', allLabel: 'Mã quản lý (A–Z)', value: deviceSort, onChange: setDeviceSort, options: [{ value: 'NEWEST', label: 'Mới cập nhật' }] },
+  ];
 
   const getPaginatedList = (list) => {
     const window = pageWindow(list.length, currentPage, pageSize);
@@ -795,10 +823,10 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
   const linkIssues = React.useMemo(() => inventoryLinkIssues({ systemSets, dispensers, mixers, computers, printers }), [systemSets, dispensers, mixers, computers, printers]);
 
   const looseInventoryGroups = React.useMemo(() => [
-    { key: 'dispensers', label: 'Máy chiết lẻ', icon: '🖨️', color: '#ec4899', items: stockBundleSummary.loose.dispensers, getName: item => `${item.model || 'Máy chiết'} · ${item.serial || displayEquipmentCode(item)}` },
-    { key: 'mixers', label: 'Máy lắc lẻ', icon: '🔄', color: '#38bdf8', items: stockBundleSummary.loose.mixers, getName: item => `${item.model || item.type || 'Máy lắc'} · ${item.serial || displayEquipmentCode(item)}` },
-    { key: 'computers', label: 'Máy tính lẻ', icon: '💻', color: '#a855f7', items: stockBundleSummary.loose.computers, getName: item => `${item.type || 'Máy tính'} · ${displayEquipmentCode(item)}` },
-    { key: 'printers', label: 'Máy in lẻ', icon: '🖨️', color: '#10b981', items: stockBundleSummary.loose.printers, getName: item => `${item.model || 'QL700'} · ${item.serial || item.id}` }
+    { key: 'dispensers', label: 'Máy chiết lẻ', icon: '🖨️', color: '#ec4899', items: stockBundleSummary.stock.dispensers, getName: item => `${item.model || 'Máy chiết'} · ${item.serial || displayEquipmentCode(item)}` },
+    { key: 'mixers', label: 'Máy lắc lẻ', icon: '🔄', color: '#38bdf8', items: stockBundleSummary.stock.mixers, getName: item => `${item.model || item.type || 'Máy lắc'} · ${item.serial || displayEquipmentCode(item)}` },
+    { key: 'computers', label: 'Máy tính lẻ', icon: '💻', color: '#a855f7', items: stockBundleSummary.stock.computers, getName: item => `${item.type || 'Máy tính'} · ${displayEquipmentCode(item)}` },
+    { key: 'printers', label: 'Máy in lẻ', icon: '🖨️', color: '#10b981', items: stockBundleSummary.stock.printers, getName: item => `${item.model || 'QL700'} · ${item.serial || item.id}` }
   ], [stockBundleSummary]);
   const incompleteSystemSets = React.useMemo(() => (systemSets || []).filter(set => getSystemSetMissingFields(set).length > 0), [systemSets]);
 
@@ -846,7 +874,6 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
       </div>
 
 
-      {activeSubTab === 'comboSets' && <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã bộ, NPP, seri…" count={filteredSets.length} fields={[{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions([...systemSets.map(item=>item.province),...npps.map(item=>item.province)])},{key:'owner',label:'Kỹ thuật viên',value:ownerFilter,onChange:setOwnerFilter,options:uniqueOptions(systemSets.map(item=>item.technician))},{key:'model',label:'Máy chiết',value:modelFilter,onChange:setModelFilter,options:uniqueOptions(systemSets.map(item=>item.dispenserModel))},{key:'status',label:'Trạng thái bộ máy',value:statusFilter,onChange:setStatusFilter,options:[{value:'DA_LAP_DAT',label:'Đã lắp đặt'},{value:'TRONG_KHO',label:'Trong kho'},{value:'DA_THU_HOI',label:'Đã thu hồi'},{value:'BAO_THUONG_BAO_TRI',label:'Đang bảo trì'}]},{key:'from',label:'Ngày lắp đặt · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày lắp đặt · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} quick={[{value:'ALL',label:'Tất cả'},{value:'STOCK',label:'Trong kho'},{value:'PENDING',label:'Chờ sửa'},{value:'RETURN',label:'Chờ trả'},{value:'OVERDUE',label:'Quá hạn'}]} quickValue={quickFilter} onQuick={setQuickFilter} onReset={() => { setSearchTerm(''); setModelFilter('ALL'); setStatusFilter('ALL'); setQuickFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }}/>}
 
       {scanError && <p role="alert" className="resource-error">{scanError}</p>}
       {linkIssues.length > 0 && <details className="resource-error"><summary>Kiểm tra liên kết thiết bị: {linkIssues.length} điểm cần đối chiếu</summary><p>Thiết bị đã được bộ máy tham chiếu không được tính lại vào tồn kho. Hãy đối chiếu hồ sơ thực tế trước khi sửa liên kết.</p><ol>{linkIssues.map((issue, index) => <li key={index}>{issue}</li>)}</ol></details>}
@@ -855,15 +882,15 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              <span>📦 Thống Kê Tồn Kho Thiết Bị Hiện Tại (Sẵn Sàng Cấp Phát)</span>
+              <span>📦 Tồn kho thiết bị</span>
             </h3>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-              Thiết bị tự do được quy đổi theo công thức: 1 máy chiết + 1 máy lắc + 1 máy tính + 1 máy in = 1 bộ máy
+              Xem vị trí hiện tại của từng bộ máy và thiết bị rời trong danh sách bên dưới.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <span className="badge badge-info" style={{ fontSize: '0.75rem', padding: '4px 10px' }}>
-              ● Sẵn sàng: {stockBundleSummary.totalReadySets} bộ máy · Lẻ: {looseInventoryGroups.reduce((total, group) => total + group.items.length, 0)} thiết bị
+              {stockSets.length} bộ đã ghép · {looseInventoryGroups.reduce((total, group) => total + group.items.length, 0)} thiết bị rời rời
             </span>
           </div>
         </div>
@@ -875,7 +902,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
           <div
             className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #ec4899', background: activeSubTab === 'dispensers' ? 'rgba(236,72,153,0.12)' : 'rgba(15,23,42,0.6)' }}
-            onClick={() => { setActiveSubTab('dispensers'); setStatusFilter('ALL'); }}
+            onClick={() => { setActiveSubTab('dispensers'); }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>Máy Chiết Trong Kho</span>
@@ -902,7 +929,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
           <div
             className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #38bdf8', background: activeSubTab === 'mixers' ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.6)' }}
-            onClick={() => { setActiveSubTab('mixers'); setStatusFilter('ALL'); }}
+            onClick={() => { setActiveSubTab('mixers'); }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>Máy Lắc Trong Kho</span>
@@ -929,7 +956,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
           <div
             className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #a855f7', background: activeSubTab === 'computers' ? 'rgba(168,85,247,0.12)' : 'rgba(15,23,42,0.6)' }}
-            onClick={() => { setActiveSubTab('computers'); setStatusFilter('ALL'); }}
+            onClick={() => { setActiveSubTab('computers'); }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>Máy Tính Trong Kho</span>
@@ -956,7 +983,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
           <div
             className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #10b981', background: activeSubTab === 'printers' ? 'rgba(16,185,129,0.12)' : 'rgba(15,23,42,0.6)' }}
-            onClick={() => { setActiveSubTab('printers'); setStatusFilter('ALL'); }}
+            onClick={() => { setActiveSubTab('printers'); }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>Máy In Trong Kho</span>
@@ -979,22 +1006,18 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
             </div>
           </div>
 
-          {/* 5. Bộ Máy Sẵn Sàng (TRONG_KHO) */}
+          {/* 5. Bộ máy trong kho */}
           <div
             className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #f59e0b', background: activeSubTab === 'comboSets' ? 'rgba(245,158,11,0.12)' : 'rgba(15,23,42,0.6)' }}
-            onClick={() => { setActiveSubTab('comboSets'); setStatusFilter('ALL'); }}
+            onClick={() => { setActiveSubTab('comboSets'); }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>Bộ Máy Trong Kho</span>
               <Layers size={18} color="#f59e0b" />
             </div>
             <div style={{ fontSize: '1.6rem', fontWeight: '900', color: '#f59e0b', lineHeight: 1 }}>
-              {stockBundleSummary.totalReadySets} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>bộ máy</span>
-            </div>
-            <div style={{ marginTop: '10px', fontSize: '0.75rem', color: 'var(--text-main)', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '8px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--text-muted)' }}>• Tự quy đổi:</span><strong>{stockBundleSummary.completeFromLooseDevices} bộ</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}><span style={{ color: 'var(--text-muted)' }}>• Đã ghép trong kho:</span><strong>{stockSets.length} bộ</strong></div>
+              {stockSets.length} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>bộ máy</span>
             </div>
           </div>
 
@@ -1005,62 +1028,17 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
       {showManualScan && <form className="machine-serial-form" onSubmit={event => { event.preventDefault(); openScannedCode(scanInput); }}><label>Mã bộ máy<input className="form-input" required maxLength={160} value={scanInput} onChange={event => { setScanInput(event.target.value); setScanError(''); }} placeholder="Nhập hoặc quét mã bộ máy" /></label><button type="button" className="btn btn-secondary" onClick={()=>{setScanError('');setScanTargetField('profile');setShowScanSerialModal(true);}}>Quét mã bộ máy</button><button type="submit" className="btn btn-primary">Mở hồ sơ</button></form>}</>}
       {/* Compact inventory navigation and actions */}
       <section className="glass-panel asset-inventory-toolbar" aria-label="Điều hướng và thao tác kho thiết bị">
-        <nav className="asset-inventory-tabs" aria-label="Danh mục thiết bị">
-          <button
-            type="button"
-            className={`btn ${activeSubTab === 'comboSets' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
-            aria-pressed={activeSubTab === 'comboSets'}
-            title="Bộ máy pha màu"
-            onClick={() => setActiveSubTab('comboSets')}
-          >
-            <Layers size={16} />
-            <span>Bộ máy ({stockBundleSummary.totalReadySets})</span>
-          </button>
-
-          <button
-            type="button"
-            className={`btn ${activeSubTab === 'dispensers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
-            aria-pressed={activeSubTab === 'dispensers'}
-            title="Kho máy chiết"
-            onClick={() => setActiveSubTab('dispensers')}
-          >
-            <Flame size={16} />
-            <span>Máy chiết ({dispensers.length})</span>
-          </button>
-
-          <button
-            type="button"
-            className={`btn ${activeSubTab === 'mixers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
-            aria-pressed={activeSubTab === 'mixers'}
-            title="Kho máy lắc"
-            onClick={() => setActiveSubTab('mixers')}
-          >
-            <Cpu size={16} />
-            <span>Máy lắc ({mixers.length})</span>
-          </button>
-
-          <button
-            type="button"
-            className={`btn ${activeSubTab === 'computers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
-            aria-pressed={activeSubTab === 'computers'}
-            title="Kho máy tính"
-            onClick={() => setActiveSubTab('computers')}
-          >
-            <Monitor size={16} />
-            <span>Máy tính ({computers.length})</span>
-          </button>
-
-          <button
-            type="button"
-            className={`btn ${activeSubTab === 'printers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
-            aria-pressed={activeSubTab === 'printers'}
-            title="Kho máy in QL700"
-            onClick={() => setActiveSubTab('printers')}
-          >
-            <Printer size={16} />
-            <span>Máy in QL700 ({printers.length})</span>
-          </button>
-        </nav>
+        <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã, model, NPP hoặc seri…" count={activeListCount}
+          fields={activeSubTab === 'comboSets' ? setFields : deviceFields}
+          quick={warehouseOptions} quickValue={warehouse} onQuick={value => { setWarehouse(value); setCurrentPage(1); }}
+          quickLabel="Lọc theo kho" onReset={resetInventoryFilters}
+          actions={<label className="inventory-kind">Loại thiết bị
+            <select className="form-select" value={activeSubTab} onChange={event => setActiveSubTab(event.target.value)}>
+              <option value="comboSets">Bộ máy</option><option value="dispensers">Máy chiết</option>
+              <option value="mixers">Máy lắc</option><option value="computers">Máy tính</option><option value="printers">Máy in</option>
+            </select>
+          </label>}
+        />
 
         <div className="asset-inventory-actions">
           {activeSubTab !== 'comboSets' && (
@@ -1088,7 +1066,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
         </div>
       </section>
 
-      <AssetInventoryTables onResetFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setModelFilter('ALL'); setQuickFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} activeSubTab={activeSubTab} computers={computers} dispensers={dispensers} filteredSets={filteredSets} points={npps} getAssignedInfo={getAssignedInfo} getPaginatedList={getPaginatedList} getSetPhotos={getSetPhotos} handleDeleteDevice={handleDeleteDevice} handleDeleteSet={handleDeleteSet} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} incompleteSystemSets={incompleteSystemSets} looseInventoryGroups={looseInventoryGroups} mixers={mixers} printers={printers} renderDeviceFilterBar={renderDeviceFilterBar} renderIssuedSerial={renderIssuedSerial} renderPaginationBar={renderPaginationBar} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} sortedComputers={sortedComputers} sortedDispensers={sortedDispensers} sortedMixers={sortedMixers} sortedPrinters={sortedPrinters} stockBundleSummary={stockBundleSummary} stockSets={stockSets} hasNextPage={hasNextPage} loadNextPage={loadNextPage} onRequestRepair={onRequestRepair} canCreateRepair={can('repair:create')} />
+      <AssetInventoryTables onResetFilters={resetInventoryFilters} activeSubTab={activeSubTab} computers={computers} filteredSets={filteredSets} points={npps} getAssignedInfo={getAssignedInfo} getPaginatedList={getPaginatedList} getSetPhotos={getSetPhotos} handleDeleteDevice={handleDeleteDevice} handleDeleteSet={handleDeleteSet} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} incompleteSystemSets={incompleteSystemSets} looseInventoryGroups={warehouse === 'ALL' ? looseInventoryGroups : looseInventoryGroups.map(group => ({ ...group, items: group.items.filter(item => warehouseForDevice(item) === warehouse) }))} printers={printers} renderIssuedSerial={renderIssuedSerial} renderPaginationBar={renderPaginationBar} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} sortedComputers={sortedComputers} sortedDispensers={sortedDispensers} sortedMixers={sortedMixers} sortedPrinters={sortedPrinters} hasNextPage={hasNextPage} loadNextPage={loadNextPage} onRequestRepair={onRequestRepair} canCreateRepair={can('repair:create')} />
 
       <Suspense fallback={null}>
         {showAddDeviceModal && <StockDeviceDialog addDeviceCategory={addDeviceCategory} addFormData={addFormData} closeStockEditor={closeStockEditor} handleAddDeviceSubmit={handleAddDeviceSubmit} isSavingDevice={isSavingDevice} modelOptions={modelOptions} setAddFormData={setAddFormData} setScanTargetField={setScanTargetField} setShowScanSerialModal={setShowScanSerialModal} showAddDeviceModal={showAddDeviceModal} stockDraft={stockDraft} />}

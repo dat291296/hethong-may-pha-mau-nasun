@@ -2,7 +2,12 @@ import { normalizeRegion } from './regions.js';
 
 export const WORKSPACE_REGIONS = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
 export function defaultWorkspaceRegion(user) {
-  return user?.role === 'technician' ? normalizeRegion(user.managedRegion) || 'ALL' : 'ALL';
+  return user?.role === 'technician' ? normalizeRegion(user.managedRegion) || 'NO_REGION' : 'ALL';
+}
+
+export function selectedWorkspaceRegion(user, selection) {
+  if (user?.role === 'technician') return defaultWorkspaceRegion(user);
+  return ['ALL', 'UNASSIGNED', ...WORKSPACE_REGIONS].includes(selection) ? selection : 'ALL';
 }
 
 export function resolveWorkspaceRegion(item, npps = [], systemSets = []) {
@@ -14,6 +19,7 @@ export function resolveWorkspaceRegion(item, npps = [], systemSets = []) {
 
 export function scopeWorkspace(data, region) {
   if (region === 'ALL') return data;
+  if (region === 'NO_REGION') return Object.fromEntries(Object.keys(data).map(key => [key, []]));
   const { npps = [], systemSets = [] } = data;
   const distributors = new Map(npps.map(item => [item.id, item]));
   const machines = new Map(systemSets.map(item => [item.setCode, item]));

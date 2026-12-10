@@ -1,5 +1,6 @@
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
-import { machineLocation, WAREHOUSE_LABELS } from '../lib/machineLifecycle.js';
+import './inventoryLocation.css';
+import { machineLocation, warehouseLabel } from '../lib/machineLifecycle.js';
 import { EmptyState } from '../../../shared/components/DataState.jsx';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Edit3, Trash2, Camera, Image as ImageIcon, Eye } from 'lucide-react';
@@ -13,15 +14,21 @@ function SwipeableAssetCard({ children, onSwipeRight, onSwipeLeft, disabled }) {
   return <div {...bind()} className="mobile-card swipeable-card">{children}</div>;
 }
 
+function DeviceLocation({ info }) {
+  return <span className="inventory-location">
+    <strong>{info.location}</strong>
+    <small>{info.isAssigned ? (info.setCode === '—' ? 'Chưa xác nhận mã bộ' : 'Bộ ' + info.setCode) : 'Chưa ghép bộ'}</small>
+  </span>;
+}
+
 function AssetLocation({ set, point }) {
   return <>
     {point?.pointType === 'C2' && set.status !== 'TRONG_KHO' && set.status !== 'DA_THU_HOI' && <span className="point-type-badge point-type-c2">C2</span>}
     <strong>{machineLocation(set, point)}</strong>
-    {set.warehouseState && <div className="resource-muted">{WAREHOUSE_LABELS[set.warehouseState]}</div>}
   </>;
 }
 
-export default function AssetInventoryTables({ onResetFilters, activeSubTab, computers, dispensers, filteredSets, points = [], getAssignedInfo, getPaginatedList, getSetPhotos, handleDeleteDevice, handleDeleteSet, handleOpenEditDevice, handleOpenEditSet, incompleteSystemSets, looseInventoryGroups, mixers, printers, renderDeviceFilterBar, renderIssuedSerial, renderPaginationBar, setSelectedPhotoViewer, setSelectedSetDetails, sortedComputers, sortedDispensers, sortedMixers, sortedPrinters, stockBundleSummary, stockSets, hasNextPage = false, loadNextPage, onRequestRepair, canCreateRepair = false }) {
+export default function AssetInventoryTables({ onResetFilters, activeSubTab, computers, filteredSets, points = [], getAssignedInfo, getPaginatedList, getSetPhotos, handleDeleteDevice, handleDeleteSet, handleOpenEditDevice, handleOpenEditSet, incompleteSystemSets, looseInventoryGroups, printers, renderIssuedSerial, renderPaginationBar, setSelectedPhotoViewer, setSelectedSetDetails, sortedComputers, sortedDispensers, sortedMixers, sortedPrinters, hasNextPage = false, loadNextPage, onRequestRepair, canCreateRepair = false }) {
   const pointById = useMemo(() => new Map(points.map(point => [point.id, point])), [points]);
   const computerById = useMemo(() => new Map((computers || []).map(computer => [computer.id, computer])), [computers]);
   const printerById = useMemo(() => new Map((printers || []).map(printer => [printer.id, printer])), [printers]);
@@ -48,20 +55,13 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
       {activeSubTab === 'comboSets' && (
         <div className="glass-panel" style={{ padding: '20px' }}>
           <details style={{ padding: '14px', marginBottom: '16px', border: '1px solid rgba(245,158,11,0.35)', borderRadius: '10px', background: 'rgba(245,158,11,0.08)' }}>
-            <summary style={{ cursor: 'pointer' }}>Bộ máy tự do trong kho: {stockBundleSummary.completeFromLooseDevices} bộ · Mở chi tiết</summary>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontWeight: '800', color: '#f59e0b' }}>📦 Bộ máy tự do trong kho: {stockBundleSummary.completeFromLooseDevices} bộ</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>Tính tự động từ thiết bị chưa ghép NPP; không tự tạo hoặc thay đổi dữ liệu bộ máy.</div>
-              </div>
-              <span className="badge badge-info">Đã ghép sẵn trong kho: {stockSets.length} bộ</span>
-            </div>
+            <summary className="inventory-disclosure">Thiết bị rời chưa ghép · {looseInventoryGroups.reduce((count, group) => count + group.items.length, 0)}</summary>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px', marginTop: '12px' }}>
               {looseInventoryGroups.map(group => (
                 <div key={group.key} style={{ padding: '10px', borderRadius: '8px', background: 'rgba(15,23,42,0.55)', borderLeft: `3px solid ${group.color}` }}>
                   <div style={{ fontSize: '0.78rem', fontWeight: '800', color: group.color }}>{group.icon} {group.label}: {group.items.length}</div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
-                    {group.items.length === 0 ? 'Không có thiết bị lẻ' : group.items.slice(0, 4).map(item => <div key={item.id}>• {group.getName(item)}</div>)}
+                    {group.items.length === 0 ? 'Không có thiết bị lẻ' : group.items.slice(0, 4).map(item => <div key={item.id}>• {group.getName(item)} · {warehouseLabel(item.region)}</div>)}
                     {group.items.length > 4 && <div>+ {group.items.length - 4} thiết bị khác</div>}
                   </div>
                 </div>
@@ -412,7 +412,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
         <div className="glass-panel" style={{ padding: '20px' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '10px' }}>Danh Mục Máy Chiết (Kho & Đã Cấp Phát)</h3>
-            {renderDeviceFilterBar('Máy Chiết', dispensers.length, false)}
           </div>
           {/* Desktop View Table */}
           <div className="desktop-only data-table-container">
@@ -423,7 +422,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <th>Hệ Máy / Model</th>
                   <th>Số Seri (Unique)</th>
                   <th>Tình Trạng Kỹ Thuật</th>
-                  <th>Tình Trạng Cấp Phát</th>
+                  <th>Vị trí hiện tại</th>
                   <th>Mã Bộ Máy Gắn Vào</th>
                   <th>Thao Tác</th>
                 </tr>
@@ -444,18 +443,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                       {item.status === 'Hỏng đầu phun' && <span className="badge badge-danger">⚠️ {item.status}</span>}
                     </td>
                     <td>
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? (
-                          <div>
-                            <span className="badge badge-success">🟢 Đã gán bộ</span>
-                            <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--accent-cyan)', marginTop: '2px' }}>{info.setCode}</div>
-                            <div style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>🏢 {info.nppName}</div>
-                          </div>
-                        ) : (
-                          <span className="badge badge-neutral">⚪ Tự do trong kho</span>
-                        );
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </td>
                     <td>{item.setCode ? getAssignedInfo(item).setCode : 'Chưa gán'}</td>
                     <td>
@@ -499,12 +487,9 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
                   </div>
                   <div className="mobile-card-row">
-                    <span className="mobile-card-label">Trạng thái cấp phát:</span>
+                    <span className="mobile-card-label">Vị trí hiện tại</span>
                     <span className="mobile-card-value">
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? `🟢 Gán [${info.setCode}] (${info.nppName})` : '⚪ Tự do trong kho';
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </span>
                   </div>
                 </div>
@@ -532,7 +517,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
         <div className="glass-panel" style={{ padding: '20px' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '10px' }}>Danh Mục Máy Lắc (Kho & Đã Cấp Phát)</h3>
-            {renderDeviceFilterBar('Máy Lắc', mixers.length, false)}
           </div>
           {/* Desktop View Table */}
           <div className="desktop-only data-table-container">
@@ -544,7 +528,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <th>Loại Máy Lắc</th>
                   <th>Số Seri (Unique)</th>
                   <th>Tình Trạng Kỹ Thuật</th>
-                  <th>Tình Trạng Cấp Phát & NPP</th>
+                  <th>Vị trí hiện tại</th>
                   <th>Thao Tác</th>
                 </tr>
               </thead>
@@ -560,18 +544,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <td>{renderIssuedSerial(item)}</td>
                     <td><span className="badge badge-info">{item.status}</span></td>
                     <td>
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? (
-                          <div>
-                            <span className="badge badge-success">🟢 Đã gán bộ</span>
-                            <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--accent-cyan)', marginTop: '2px' }}>{info.setCode}</div>
-                            <div style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>🏢 {info.nppName}</div>
-                          </div>
-                        ) : (
-                          <span className="badge badge-neutral">⚪ Tự do trong kho</span>
-                        );
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px' }}>
@@ -615,12 +588,9 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <span className="mobile-card-value">{item.type}</span>
                   </div>
                   <div className="mobile-card-row">
-                    <span className="mobile-card-label">Tình trạng cấp phát:</span>
+                    <span className="mobile-card-label">Vị trí hiện tại</span>
                     <span className="mobile-card-value">
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? `🟢 Gán [${info.setCode}] (${info.nppName})` : '⚪ Tự do trong kho';
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </span>
                   </div>
                 </div>
@@ -648,7 +618,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
         <div className="glass-panel" style={{ padding: '20px' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '4px' }}>Danh Mục Máy Tính (Case & AIO)</h3>
-            {renderDeviceFilterBar('Máy Tính', computers.length, true)}
           </div>
           {/* Desktop View Table */}
           <div className="desktop-only data-table-container">
@@ -661,7 +630,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <th>Cấu Hình (Chi Tiết)</th>
                   <th>Tình Trạng Kỹ Thuật</th>
                   <th>Kết Nối Mạng</th>
-                  <th>Tình Trạng Cấp Phát & NPP</th>
+                  <th>Vị trí hiện tại</th>
                   <th>Thao Tác</th>
                 </tr>
               </thead>
@@ -688,19 +657,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     </td>
                     <td>{item.network}</td>
                     <td>
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? (
-                          <div>
-                            <span className="badge badge-success" style={{ fontWeight: '700' }}>🟢 {info.setCode}</span>
-                            <div style={{ fontSize: '0.75rem', marginTop: '2px', color: 'var(--text-muted)' }}>
-                              {info.nppName}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="badge badge-neutral">⚪ Tự do trong kho</span>
-                        );
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </td>
                     <td>
                       <div className="action-buttons">
@@ -762,12 +719,9 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <span className="mobile-card-value" style={{ fontSize: '0.8rem', color: 'var(--accent-cyan)' }}>{item.specs}</span>
                   </div>
                   <div className="mobile-card-row">
-                    <span className="mobile-card-label">Tình trạng cấp phát:</span>
+                    <span className="mobile-card-label">Vị trí hiện tại</span>
                     <span className="mobile-card-value">
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? `🟢 Gán [${info.setCode}] (${info.nppName})` : '⚪ Tự do trong kho';
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </span>
                   </div>
                   <div className="mobile-card-row">
@@ -799,7 +753,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
         <div className="glass-panel" style={{ padding: '20px' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '10px' }}>Danh Mục Máy In (Model Chuẩn: QL700)</h3>
-            {renderDeviceFilterBar('Máy In', printers.length, false)}
           </div>
           {/* Desktop View Table */}
           <div className="desktop-only data-table-container">
@@ -810,7 +763,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <th>Model Máy In</th>
                   <th>Số Seri</th>
                   <th>Tình Trạng</th>
-                  <th>Tình Trạng Cấp Phát & NPP</th>
+                  <th>Vị trí hiện tại</th>
                   <th>Thao Tác</th>
                 </tr>
               </thead>
@@ -825,18 +778,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <td>{renderIssuedSerial(item)}</td>
                     <td><span className="badge badge-info">{item.status}</span></td>
                     <td>
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? (
-                          <div>
-                            <span className="badge badge-success">🟢 Đã gán bộ</span>
-                            <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--accent-cyan)', marginTop: '2px' }}>{info.setCode}</div>
-                            <div style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>🏢 {info.nppName}</div>
-                          </div>
-                        ) : (
-                          <span className="badge badge-neutral">⚪ Tự do trong kho</span>
-                        );
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px' }}>
@@ -876,12 +818,9 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                     <span className="mobile-card-value">{displayEquipmentCode(item)}</span>
                   </div>
                   <div className="mobile-card-row">
-                    <span className="mobile-card-label">Tình trạng cấp phát:</span>
+                    <span className="mobile-card-label">Vị trí hiện tại</span>
                     <span className="mobile-card-value">
-                      {(() => {
-                        const info = getAssignedInfo(item);
-                        return info.isAssigned ? `🟢 Gán [${info.setCode}] (${info.nppName})` : '⚪ Tự do trong kho';
-                      })()}
+                      <DeviceLocation info={getAssignedInfo(item)} />
                     </span>
                   </div>
                 </div>

@@ -24,7 +24,7 @@ export async function buildAuthorizationSql() {
   // Only fixed roles, actions and regions are generated; quote SQL literals as well.
   return template.replace("'[]'::jsonb /* AUTHORIZATION_CASES */", `'${JSON.stringify(cases).replaceAll("'", "''")}'::jsonb`)
     + `\nSELECT '${JSON.stringify({ status: 'passed', cases: cases.length, roles: ALL_ROLES.length,
-      regions: REGIONS.length, sessionCases: ALL_ROLES.length * REGIONS.length * 3,
+      regions: REGIONS.length, technicianEquipmentCases: REGIONS.length ** 2 * 4, sessionCases: ALL_ROLES.length * REGIONS.length * 3,
       evidence: 'postgres-role-and-claims', realJwt: false, fixtures: 'rolled-back' })}' AS authorization_result;\n`;
 }
 

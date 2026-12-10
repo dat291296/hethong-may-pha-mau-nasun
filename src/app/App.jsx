@@ -1,3 +1,4 @@
+import './workspaceDesign.css';
 import { useVietnamDate } from '../shared/hooks/useVietnamDate.js';
 import { calendarDaysUntil } from '../shared/utils/dateUtils.js';
 import RepairWorkspaceBoundary from '../modules/repairs/components/RepairWorkspaceBoundary.jsx';
@@ -5,10 +6,10 @@ import ErrorBoundary from '../shared/components/ErrorBoundary.jsx';
 import {useReplacementEvents} from '../modules/equipment/hooks/useReplacementEvents.js';
 import { WorkspaceRegionContext } from '../shared/hooks/useWorkspaceState.js';
 import RegionalWorkspaceBar from './components/RegionalWorkspaceBar.jsx';
-import { defaultWorkspaceRegion, resolveWorkspaceRegion, scopeBrand, scopeWorkspace } from '../shared/workspace/regionalWorkspace.js';
+import { selectedWorkspaceRegion, resolveWorkspaceRegion, scopeBrand, scopeWorkspace } from '../shared/workspace/regionalWorkspace.js';
 import { assertInstallationPointAvailable, INSTALLED_SET_STATUSES } from '../modules/equipment/lib/assemblyGuard.js';
 import { canInstallFromWarehouse, hasInstalledPoint, warehouseLabel, withdrawalWarehouseOptions, WAREHOUSE_REGIONS } from '../modules/equipment/lib/machineLifecycle.js';
-import { POINT_TYPE_LABELS, pointType } from '../modules/distributors/lib/pointTypes.js';
+import { pointType } from '../modules/distributors/lib/pointTypes.js';
 import { isStabilizerMissing, STABILIZER_NPP } from '../modules/equipment/lib/stabilizer.js';
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import Sidebar from './components/Sidebar';
@@ -153,9 +154,8 @@ function AppWorkspace() {
   const [nppPointTypeFilter, setNppPointTypeFilter] = useState('ALL');
   const regionalIdentity = `${user?.id}:${user?.role}:${user?.managedRegion}`;
   const [brand, setBrand] = useState('ALL');
-  const workspaceRegion = regionalSelection?.identity === regionalIdentity
-    ? regionalSelection.region : defaultWorkspaceRegion(user);
-  const setWorkspaceRegion = region => setRegionalSelection({ identity: regionalIdentity, region });
+  const workspaceRegion = selectedWorkspaceRegion(user, regionalSelection?.identity === regionalIdentity ? regionalSelection.region : undefined);
+  const setWorkspaceRegion = region => setRegionalSelection({ identity: regionalIdentity, region: selectedWorkspaceRegion(user, region) });
 
 
   useEffect(() => {
@@ -1044,7 +1044,7 @@ function AppWorkspace() {
           <button type="button" className="btn btn-secondary btn-sm" disabled={nppsLoading || assetsLoading} onClick={() => Promise.allSettled([refetchNpps(), refetchAssets()])}>Tải lại dữ liệu NPP và bộ máy</button>
         </div>}
         <main key={activeTab} className="page-transition nasun-workspace" data-page={activeTab} style={{ flex: 1, padding: '28px', overflowY: 'auto' }}>
-          {['dashboard', 'technicianWork', 'npp', 'assets', 'workflows'].includes(activeTab) && <div className="brand-switch" role="group" aria-label="Hãng đang xem">
+          {['dashboard', 'technicianWork', 'assets', 'workflows'].includes(activeTab) && <div className="brand-switch" role="group" aria-label="Hãng đang xem">
             {['ALL', 'Nasun', 'Natos'].map(value => <button type="button" key={value} aria-pressed={brand === value} onClick={() => {
               if (brand === value) return;
               setBrand(value);
@@ -1056,21 +1056,7 @@ function AppWorkspace() {
               setWorkspaceFilter('ALL');
             }}>{value === 'ALL' ? 'Tất cả hãng' : value.toUpperCase()}</button>)}
           </div>}
-          {!['dashboard', 'users', 'adminChanges', 'techHandbook', 'profile', 'syncLog', 'offline', 'appSettings'].includes(activeTab) && <RegionalWorkspaceBar key={regionalIdentity} user={user} region={workspaceRegion} onChange={setWorkspaceRegion} counts={regionCounts} compact={activeTab === 'npp'} extra={activeTab === 'npp' ? (
-            <div className="npp-top-filters">
-              <label className="coverage-inline">Ghép bộ
-                <select aria-label="Lọc NPP theo tình trạng ghép bộ" className="form-select" value={nppCoverageFilter} onChange={event => setNppCoverageFilter(event.target.value)}>
-                  <option value="ALL">Tất cả</option><option value="ASSIGNED">Đã ghép bộ</option><option value="UNASSIGNED">Chưa ghép bộ</option><option value="WITHDRAWN">Đã thu hồi</option>
-                </select>
-              </label>
-              <label className="coverage-inline">Loại điểm
-                <select aria-label="Lọc theo loại điểm" className="form-select" value={nppPointTypeFilter} onChange={event => setNppPointTypeFilter(event.target.value)}>
-                  <option value="ALL">Tất cả</option>
-                  {Object.entries(POINT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-            </div>
-          ) : null} />}
+          {!['dashboard', 'npp', 'users', 'adminChanges', 'techHandbook', 'profile', 'syncLog', 'offline', 'appSettings'].includes(activeTab) && <RegionalWorkspaceBar user={user} region={workspaceRegion} onChange={setWorkspaceRegion} counts={regionCounts} />}
           {startupIncomplete && <aside className="startup-data-status">
             <span role="status">{startupUnavailable ? 'Một số phần chưa có dữ liệu trên thiết bị.' : 'Đang tải các phần dữ liệu còn lại…'}</span>
             {startupUnavailable && navigator.onLine && <button type="button" className="btn btn-secondary btn-sm" disabled={nppsLoading || assetsLoading || repairsLoading} onClick={refreshStartup}>Thử tải lại</button>}
@@ -1102,7 +1088,7 @@ function AppWorkspace() {
 
           {activeTab === 'dashboard' && (
             <Dashboard
-              onRegionChange={setWorkspaceRegion}
+              onRegionChange={user.role === 'technician' ? undefined : setWorkspaceRegion}
               onOpenMachineProfile={machine => { rememberMachineProfile(machine, 'lifecycle'); navigateWorkspace('assets', machine.setCode); }}
               nppsReady={nppsReady}
               machinesReady={machinesReady}
@@ -1115,7 +1101,7 @@ function AppWorkspace() {
               replacementHistoryError={replacementHistory.error}
               systemSets={regionalData.systemSets}
               npps={regionalData.npps}
-              pointCatalog={npps}
+              pointCatalog={user.role === 'technician' ? regionalData.npps : npps}
               dispensers={regionalData.dispensers}
               mixers={regionalData.mixers}
               computers={regionalData.computers}
@@ -1132,7 +1118,10 @@ function AppWorkspace() {
               slotDispensers={assetDetailsReady ? regionalData.dispensers : null}
               onSaveSlots={saveColorantSlots}
               workspaceBrand={brand}
-              codeCatalog={npps}
+              workspaceRegion={workspaceRegion}
+              onBrandChange={setBrand}
+              onRegionChange={user.role === 'technician' ? undefined : setWorkspaceRegion}
+              codeCatalog={user.role === 'technician' ? regionalData.npps : npps}
               loading={nppsLoading}
               loadError={nppsLoadError}
               onReload={refetchNpps}
@@ -1146,6 +1135,8 @@ function AppWorkspace() {
               systemSets={regionalData.systemSets}
               devices={[...regionalData.dispensers, ...regionalData.mixers, ...regionalData.computers, ...regionalData.printers]}
               systemSetsReady={systemSetsReady}
+              networkPoints={user.role === 'technician' ? regionalData.npps : brandData.npps}
+              networkSets={user.role === 'technician' ? regionalData.systemSets : brandData.systemSets}
               onAddNpp={handleAddNpp}
               onEditNpp={handleEditNpp}
               onDeleteNpp={handleDeleteNpp}
@@ -1177,7 +1168,7 @@ function AppWorkspace() {
               auditHistoryLoading={auditHistoryLoading}
               auditHistoryError={auditHistoryError}
               onSaveSlots={saveColorantSlots}
-              catalog={{ systemSets, npps, dispensers, mixers, computers, printers }}
+              catalog={user.role === 'technician' ? regionalData : { systemSets, npps, dispensers, mixers, computers, printers }}
               globalSearch={globalSearch}
               initialFilter={workspaceFilter}
               repairTickets={regionalData.repairTickets}

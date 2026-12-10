@@ -1,3 +1,6 @@
+import { WORKSPACE_REGIONS } from '../../../shared/workspace/regionalWorkspace.js';
+import { hasInstalledPoint } from '../../equipment/lib/machineLifecycle.js';
+import './nppNetwork.css';
 import { displaySetCode } from '../../equipment/lib/equipmentCodes.js';
 import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
@@ -15,7 +18,7 @@ import WorkspaceFilterBar from '../../../shared/components/WorkspaceFilterBar.js
 import { matchesSearch, matchesDateRange, uniqueOptions } from '../../../shared/workspace/workspaceFilters.js';
 import { useWorkspaceState, useWorkspaceScroll } from '../../../shared/hooks/useWorkspaceState.js';
 import React, { useState, useEffect } from 'react';
-import { Phone, MapPin, Cpu, Edit3, Trash2, Camera, ExternalLink, Eye, X, Image as ImageIcon, Layers, UserPlus } from 'lucide-react';
+import { Search, Phone, MapPin, Cpu, Edit3, Trash2, Camera, ExternalLink, Eye, X, Image as ImageIcon, Layers, UserPlus } from 'lucide-react';
 
 import { compressImage } from '../../../shared/utils/imageCompressor.js';
 import { useAuth } from '../../../shared/context/AuthContext.jsx';
@@ -27,7 +30,7 @@ import { exportExcel } from '../../../shared/utils/excelExport.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 
-export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, pointTypeFilter = 'ALL', onPointTypeFilterChange = () => {}, auditLogs, npps, systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
+export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion = 'ALL', onBrandChange, onRegionChange, codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, pointTypeFilter = 'ALL', onPointTypeFilterChange = () => {}, auditLogs, npps, systemSets, networkPoints = npps, networkSets = systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
   const { user, can } = useAuth();
   const [searchTerm, setSearchTerm] = useWorkspaceState('npps:search', '');
   useEffect(() => { if (globalSearch) setSearchTerm(globalSearch); }, [globalSearch, setSearchTerm]);
@@ -36,6 +39,22 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
   const coverage = React.useMemo(() => nppCoverage(npps, systemSets, auditLogs), [npps, systemSets, auditLogs]);
   const pointCatalog = codeCatalog || npps;
   const pointsById = React.useMemo(() => new Map(pointCatalog.map(point => [point.id, point])), [pointCatalog]);
+  const network = React.useMemo(() => {
+    const installed = new Map();
+    for (const set of networkSets) {
+      if (hasInstalledPoint(set)) installed.set(set.nppId, (installed.get(set.nppId) || 0) + 1);
+    }
+    const children = new Map();
+    for (const point of networkPoints) {
+      if (pointType(point) !== 'C2' || !point.parentNppId) continue;
+      const row = children.get(point.parentNppId) || { points: 0, machines: 0 };
+      row.points++;
+      row.machines += installed.get(point.id) || 0;
+      children.set(point.parentNppId, row);
+    }
+    return { installed, children };
+  }, [networkPoints, networkSets]);
+  const dealerCount = npps.filter(point => pointType(point) === 'DEALER').length;
   const coverageIds = React.useMemo(() => ({
     ASSIGNED: new Set(coverage.assigned.map(item => String(item.id))),
     UNASSIGNED: new Set(coverage.unassigned.map(item => String(item.id))),
@@ -116,7 +135,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
     const matchesExtra = (provinceFilter === 'ALL' || npp.province === provinceFilter) && (!systemSetsReady || ownerFilter === 'ALL' || owners.includes(ownerFilter)) && matchesDateRange(npp.createdAt,dateFrom,dateTo);
     const matchesStatus = statusFilter === 'ALL' || npp.status === statusFilter;
     return found && matchesExtra && matchesStatus && (pointTypeFilter === 'ALL' || pointType(npp) === pointTypeFilter)
-      && (coverageFilter === 'ALL' || (systemSetsReady && coverageIds[coverageFilter]?.has(String(npp.id))));
+      && (coverageFilter === 'ALL' || (pointType(npp) !== 'DEALER' && systemSetsReady && coverageIds[coverageFilter]?.has(String(npp.id))));
   }), [npps, setsByNppId, pointsById, systemSetsReady, searchTerm, provinceFilter, ownerFilter, dateFrom, dateTo, statusFilter, coverageFilter, coverageIds, pointTypeFilter]);
 
   const nppPage = pageWindow(filteredNpps.length, currentPage, pageSize);
@@ -383,11 +402,22 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
       {saveNotice && <div role="status" className="glass-panel" style={{ padding: '12px' }}>{saveNotice}</div>}
       <div className="npp-qr-toolbar">{can('qr:scan') && <button type="button" className="btn btn-secondary" style={{ minHeight: 48 }} onClick={onOpenQrScan}><Camera size={17}/> Quét QR</button>}{qrLookupTarget && <span role="status">Đang xem kết quả quét · bộ máy {qrLookupTarget.highlightedSetCode || 'chưa chọn'}</span>}</div>
       
-      <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã, tên NPP, điện thoại…" count={filteredNpps.length} fields={[{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions(npps.map(item=>item.province))},{key:'owner',label:'Kỹ thuật viên phụ trách bộ máy',value:ownerFilter,onChange:setOwnerFilter,options:uniqueOptions(systemSets.map(item=>item.technician))},{key:'status',label:'Trạng thái',value:statusFilter,onChange:setStatusFilter,options:uniqueOptions(['Đang hợp tác','Đã ngưng hợp tác'])},{key:'from',label:'Ngày tạo NPP · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày tạo NPP · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} onReset={() => { onCoverageFilterChange('ALL'); onPointTypeFilterChange('ALL'); setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} actions={<><details className="filter-more-actions"><summary>Thao tác khác</summary><div><button className="btn btn-secondary" onClick={onOpenImportModal}>Nhập Excel</button><button className="btn btn-secondary" onClick={exportNpps}>Xuất Excel</button></div></details><button className="btn btn-primary" onClick={handleOpenAdd}>Thêm NPP</button></>}/>
+      <section className="npp-filter-panel" aria-label="Bộ lọc NPP">
+        <div className="npp-filter-controls">
+          <label className="npp-filter-search">Tìm điểm
+            <span><Search size={17} aria-hidden="true" /><input type="search" className="form-input" aria-label="Tìm điểm" placeholder="Tên, mã hoặc NPP chủ quản" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /></span>
+          </label>
+          <label>Loại điểm<select className="form-select" value={pointTypeFilter} onChange={event => onPointTypeFilterChange(event.target.value)}><option value="ALL">Tất cả loại</option>{Object.entries(POINT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Ghép bộ<select className="form-select" value={coverageFilter} onChange={event => onCoverageFilterChange(event.target.value)}><option value="ALL">Tất cả</option><option value="ASSIGNED">Đã ghép bộ</option><option value="UNASSIGNED">Chưa ghép bộ</option><option value="WITHDRAWN">Đã thu hồi</option></select></label>
+          <label>Miền{onRegionChange ? <select className="form-select" value={workspaceRegion} onChange={event => onRegionChange(event.target.value)}><option value="ALL">Toàn quốc</option>{WORKSPACE_REGIONS.map(value => <option key={value}>{value}</option>)}<option value="UNASSIGNED">Chưa rõ miền</option></select> : <span className="npp-fixed-region">{workspaceRegion === 'NO_REGION' ? 'Chưa được phân miền' : workspaceRegion}</span>}</label>
+          <label>Hãng<select className="form-select" value={workspaceBrand} onChange={event => onBrandChange(event.target.value)}><option value="ALL">Tất cả hãng</option><option value="Nasun">NASUN</option><option value="Natos">NATOS</option></select></label>
+        </div>
+      <WorkspaceFilterBar showSearch={false} search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã, tên NPP, điện thoại…" count={filteredNpps.length} fields={[{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions(npps.map(item=>item.province))},{key:'owner',label:'Kỹ thuật viên phụ trách bộ máy',value:ownerFilter,onChange:setOwnerFilter,options:uniqueOptions(systemSets.map(item=>item.technician))},{key:'status',label:'Trạng thái',value:statusFilter,onChange:setStatusFilter,options:uniqueOptions(['Đang hợp tác','Đã ngưng hợp tác'])},{key:'from',label:'Ngày tạo NPP · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày tạo NPP · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} onReset={() => { onRegionChange?.('ALL'); onBrandChange?.('ALL'); onCoverageFilterChange('ALL'); onPointTypeFilterChange('ALL'); setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} extraActive={coverageFilter !== 'ALL' || pointTypeFilter !== 'ALL' || workspaceBrand !== 'ALL' || Boolean(onRegionChange && workspaceRegion !== 'ALL')} actions={<><details className="filter-more-actions"><summary>Thao tác khác</summary><div><button className="btn btn-secondary" onClick={onOpenImportModal}>Nhập Excel</button><button className="btn btn-secondary" onClick={exportNpps}>Xuất Excel</button></div></details><button className="btn btn-primary" onClick={handleOpenAdd}>Thêm NPP</button></>}/>
+      </section>
 
       <p className="npp-coverage-summary">{systemSetsReady ? `${coverage.assigned.length} đã ghép · ${coverage.unassigned.length} chưa ghép · ${coverage.withdrawn.length} đã thu hồi` : 'Đang tải thống kê bộ máy liên kết…'}</p>
       {/* NPP Cards Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
         {filteredNpps
           .slice(nppPage.start, nppPage.end)
           .map((npp) => {
@@ -457,6 +487,22 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
 
                 {hasMissingLayout && <div className="colorant-notice">⚠ Máy chưa có sơ đồ ống màu</div>}
 
+                {pointType(npp) === 'NPP' && <div className="npp-network">
+                  <div className="npp-installed-count">
+                    <span>Tổng số bộ máy đã lắp</span>
+                    <strong>{systemSetsReady ? (network.installed.get(npp.id) ?? 0) + (network.children.get(npp.id)?.machines ?? 0) : '—'}</strong>
+                  </div>
+                  <details className="npp-network-details">
+                    <summary>Chi tiết C2 và đại lý</summary>
+                    <dl>
+                      <div><dt>Bộ lắp trực tiếp tại NPP</dt><dd>{systemSetsReady ? network.installed.get(npp.id) ?? 0 : '—'}</dd></div>
+                      <div><dt>C2 trực thuộc</dt><dd>{network.children.get(npp.id)?.points ?? 0}</dd></div>
+                      <div><dt>Bộ lắp tại C2</dt><dd>{systemSetsReady ? network.children.get(npp.id)?.machines ?? 0 : '—'}</dd></div>
+                      <div><dt>Đại lý trực thuộc</dt><dd>Chưa có liên kết</dd></div>
+                      <div><dt>Đại lý trong phạm vi đang xem</dt><dd>{dealerCount}</dd></div>
+                    </dl>
+                  </details>
+                </div>}
                 {pointType(npp) === 'C2' && <div className="npp-card-parent">
                   <strong>NPP chủ quản</strong> · {parent ? `${parent.name} (${parent.code || parent.id})` : 'Chưa xác định'}
                 </div>}
