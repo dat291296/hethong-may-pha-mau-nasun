@@ -1,7 +1,7 @@
 -- Metadata only: fail on authorization drift, without reading business rows.
 BEGIN READ ONLY;
 DO $$
-DECLARE definition text; item text; table_name text;
+DECLARE definition text; item text; table_name text; policy_state text;
 BEGIN
  SELECT pg_get_functiondef('public.provision_admin_role(uuid,text)'::regprocedure) INTO definition;
  IF definition !~* 'PERFORM public.require_account_admin_session\(\)' THEN
@@ -26,7 +26,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=table_name
     AND p.policyname='canonical_region_read' AND p.permissive='RESTRICTIVE' AND p.cmd='SELECT'
     AND p.qual LIKE '%can_view_region%') THEN
-   RAISE EXCEPTION 'SECURITY_REGION_POLICY_DRIFT:%',table_name;
+   SELECT string_agg(p.permissive || '/' || p.cmd || '/' || (p.qual LIKE '%can_view_region%')::text, ',')
+     INTO policy_state FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=table_name
+       AND p.policyname='canonical_region_read';
+   RAISE EXCEPTION 'SECURITY_REGION_POLICY_DRIFT:%:%', table_name, coalesce(policy_state, 'missing');
+
   END IF;
  END LOOP;
  IF has_function_privilege('authenticated','public.get_technical_support_contacts()','execute') OR

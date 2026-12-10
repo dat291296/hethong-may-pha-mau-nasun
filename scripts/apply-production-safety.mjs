@@ -41,6 +41,11 @@ if (!equipmentCodes && !installationLifecycle) {
 if (security) migrations.push('migrations/20261102063708_release_withdrawn_equipment.sql');
 const statements = await Promise.all(migrations.map(async name => (await readFile(`supabase/${name}`, 'utf8'))
   .replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '')));
+// Establish the canonical baseline only on isolated staging, in the same transaction as the test.
+const stagingWarehouseBaseline = staging && deviceWarehouse
+  ? (await readFile('supabase/migrations/20261111030000_viewer_national_read_scope.sql', 'utf8'))
+    .replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '')
+  : '';
 const securityContract = (await readFile('scripts/verify-security-upgrade-state.sql', 'utf8'))
   .replace(/^BEGIN READ ONLY;\s*$/gm, '').replace(/^COMMIT;\s*$/gm, '');
 const snapshot = `
@@ -131,7 +136,7 @@ SELECT EXISTS (
 ${migrationSql}
 \endif
 ` : migrationSql;
-child.stdin.end((staging && deviceWarehouse ? '\\set VERBOSITY terse\n' : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + securityContract + verify);
+child.stdin.end((staging && deviceWarehouse ? '\\set VERBOSITY terse\n' : '') + snapshot + stagingWarehouseBaseline + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));
