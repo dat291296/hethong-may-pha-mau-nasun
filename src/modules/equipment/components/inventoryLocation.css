@@ -1,0 +1,22 @@
+.inventory-location {
+  display: inline-grid;
+  gap: .125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inventory-location strong {
+  color: var(--text-main);
+}
+.inventory-location small {
+  color: var(--text-secondary);
+  font-size: .75rem;
+}
+.inventory-disclosure {
+  min-height: 44px;
+  padding-block: .625rem;
+  cursor: pointer;
+}
+.inventory-disclosure:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}

@@ -1,0 +1,84 @@
+.nasun-workspace:is([data-page="dashboard"], [data-page="assets"], [data-page="npp"]) {
+  --fleet-panel: #172538;
+  --fleet-control: #102034;
+  --fleet-ink: #ecf5ff;
+  --fleet-muted: #b0c4d9;
+  --fleet-border: #57758e;
+  --fleet-selected: #203e55;
+  --fleet-cyan: #75d6ff;
+  --fleet-mint: #83e2c0;
+}
+.nasun-workspace :is(.installed-machines, .npp-filter-panel, .asset-inventory-toolbar) {
+  min-width: 0;
+  background: var(--fleet-panel);
+  border: 1px solid var(--fleet-border);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  color: var(--fleet-ink);
+}
+.nasun-workspace .installed-machines {
+  background: linear-gradient(105deg, var(--fleet-selected), var(--fleet-panel) 68%);
+}
+.installed-machines-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  margin-bottom: 14px;
+}
+.installed-machines h2 { margin: 0; }
+.installed-machines strong { font-variant-numeric: tabular-nums; }
+.installed-machines-total strong { color: var(--fleet-cyan); font-size: clamp(2.5rem, 6vw, 3.45rem); line-height: 1.15; }
+.installed-machines small { color: var(--fleet-muted); font-size: .85rem; }
+.installed-machines-part {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  background: var(--fleet-control);
+  border: 1px solid var(--fleet-border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.installed-machines-part span { color: var(--fleet-muted); }
+.installed-machines-part strong { font-size: 1.55rem; }
+.installed-machines-c2 strong { color: var(--fleet-mint); }
+.npp-filter-controls { display: grid; grid-template-columns: minmax(160px, 1.65fr) repeat(4, minmax(100px, 1fr)); gap: 10px; }
+.npp-filter-controls label, .inventory-kind { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: .86rem; }
+.npp-filter-controls label > span { position: relative; }
+.npp-filter-search svg { position: absolute; inset: 14px auto auto 11px; color: var(--fleet-muted); pointer-events: none; }
+.npp-filter-search input { padding-inline-start: 36px; }
+.npp-filter-panel .workspace-filter-bar, .asset-inventory-toolbar .workspace-filter-bar { background: transparent; padding: 0; border: 0; }
+.npp-filter-panel .workspace-filter-bar { margin-top: 12px; }
+.npp-filter-controls :is(input,select), .npp-fixed-region, .asset-inventory-toolbar :is(input,select) {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  color: var(--fleet-ink);
+  background: var(--fleet-control);
+  border: 1px solid var(--fleet-border);
+}
+.npp-fixed-region { padding: 10px; border-radius: 8px; }
+.asset-inventory-toolbar .filter-search-row { align-items: end; flex-wrap: wrap; }
+.asset-inventory-toolbar .filter-search { flex: 1 1 240px; }
+.asset-inventory-toolbar .filter-actions { flex: 0 1 200px; }
+.asset-inventory-toolbar .inventory-kind { width: 100%; }
+.asset-inventory-toolbar .filter-quick { flex-wrap: wrap; }
+.nasun-workspace .asset-inventory-toolbar .filter-quick button { min-height: 44px; border-color: var(--fleet-border); color: var(--fleet-ink); background: var(--fleet-control); }
+.nasun-workspace .asset-inventory-toolbar .filter-quick button[aria-pressed="true"] {
+  color: var(--fleet-cyan);
+  background: var(--fleet-selected);
+  box-shadow: inset 0 -2px var(--fleet-cyan);
+  font-weight: 700;
+}
+.npp-card-parent, .npp-installed-count strong { color: var(--fleet-cyan); }
+.nasun-workspace .point-type-c2 { color: var(--fleet-mint); background: #173838; }
+.nasun-workspace :is(.installed-machines, .npp-filter-panel, .asset-inventory-toolbar) :is(button,input,select):focus-visible { outline: 2px solid var(--fleet-cyan); outline-offset: 2px; }
+@media (max-width: 950px) {
+  .npp-filter-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .npp-filter-search { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .installed-machines-grid, .npp-filter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .installed-machines-total { grid-column: 1 / -1; }
+  .asset-inventory-toolbar .filter-search-row > * { flex: 1 0 100%; }
+}

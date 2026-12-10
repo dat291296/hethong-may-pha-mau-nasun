@@ -40,6 +40,26 @@ export function machineLocation(set, point) {
   return region ? `${name} · ${region}` : name;
 }
 
+export function machineWarehouseRegion(set) {
+  if (set.operatingState === 'EXTERNAL_REPAIR') return '';
+  if (set.status === 'TRONG_KHO' || (set.status === 'DA_THU_HOI' && set.warehouseState)) {
+    return normalizeRegion(set.region) || 'UNASSIGNED';
+  }
+  return set.status === 'DA_THU_HOI' ? 'UNASSIGNED' : '';
+}
+
+export function deviceWarehouseRegion(device, set) {
+  if (set) return machineWarehouseRegion(set);
+  if (device.isAssigned || device.setCode) return '';
+  return normalizeRegion(device.region) || 'UNASSIGNED';
+}
+
+export function deviceLocation(device, set, point) {
+  if (set) return machineLocation(set, point);
+  if (device.isAssigned || device.setCode) return 'Chưa xác nhận vị trí';
+  return warehouseLabel(device.region);
+}
+
 export const canInstallFromWarehouse = set => Boolean(set && set.status === 'TRONG_KHO'
   && !set.nppId && set.ownership !== 'CUSTOMER'
   && (!set.warehouseState || (set.warehouseState === 'READY'

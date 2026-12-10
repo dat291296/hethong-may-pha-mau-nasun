@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canInstallFromWarehouse, downtimeLabel, machineLocation, summarizeInstalledFleet } from '../src/modules/equipment/lib/machineLifecycle.js';
+import { canInstallFromWarehouse, deviceLocation, deviceWarehouseRegion, downtimeLabel, machineWarehouseRegion, machineLocation, summarizeInstalledFleet } from '../src/modules/equipment/lib/machineLifecycle.js';
 
 test('warehouse location follows the machine region even if an old point is still linked', () => {
   for (const region of ['Bắc', 'Trung', 'Nam']) {
@@ -48,4 +48,21 @@ test('downtime freezes at the recorded restoration and stays unknown if start is
   const stoppedAt = '2026-12-09T01:00:00Z';
   assert.equal(downtimeLabel({ stoppedAt }, Date.parse('2026-12-09T03:05:00Z')), '2 giờ 5 phút');
   assert.equal(downtimeLabel({ stoppedAt, restoredAt: '2026-12-09T02:00:00Z' }, Date.parse('2026-12-10T02:00:00Z')), '1 giờ 0 phút');
+});
+
+test('device locations use confirmed warehouse data without guessing from a withdrawal or a missing link', () => {
+  assert.equal(deviceLocation({ region: 'Miền Trung' }), 'Kho miền Trung');
+  assert.equal(deviceLocation({}), 'Kho chưa rõ miền');
+  assert.equal(deviceLocation({ isAssigned: true, region: 'Miền Bắc' }), 'Chưa xác nhận vị trí');
+  assert.equal(deviceLocation({ region: 'Miền Bắc' }, { status: 'TRONG_KHO', region: 'Miền Nam' }), 'Kho miền Nam');
+  assert.equal(deviceLocation({}, { status: 'DA_THU_HOI', region: 'Miền Bắc' }), 'Chưa xác nhận kho nhận');
+});
+
+test('warehouse filtering keeps installed sets and unmatched assigned equipment out of regional stock', () => {
+  assert.equal(machineWarehouseRegion({ status: 'DA_LAP_DAT', region: 'Miền Bắc' }), '');
+  assert.equal(machineWarehouseRegion({ status: 'DA_THU_HOI', region: 'Miền Bắc' }), 'UNASSIGNED');
+  assert.equal(machineWarehouseRegion({ status: 'TRONG_KHO', region: 'Miền Trung' }), 'Miền Trung');
+  assert.equal(deviceWarehouseRegion({ region: 'Miền Bắc' }, { status: 'TRONG_KHO', region: 'Miền Nam' }), 'Miền Nam');
+  assert.equal(deviceWarehouseRegion({ isAssigned: true, region: 'Miền Bắc' }), '');
+  assert.equal(deviceWarehouseRegion({}), 'UNASSIGNED');
 });

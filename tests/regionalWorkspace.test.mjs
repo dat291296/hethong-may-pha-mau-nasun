@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultWorkspaceRegion, resolveWorkspaceRegion, scopeWorkspace } from '../src/shared/workspace/regionalWorkspace.js';
+import { defaultWorkspaceRegion, selectedWorkspaceRegion, resolveWorkspaceRegion, scopeWorkspace } from '../src/shared/workspace/regionalWorkspace.js';
 import { inManagedRegion, isAssignedTo } from '../src/modules/fieldwork/lib/teamWorkspace.js';
 import { canEditRegion } from '../src/shared/workspace/workspaceFilters.js';
 
@@ -36,4 +36,18 @@ test('my work requires both regional ownership and explicit account assignment',
   assert.equal(canEditRegion(user, 'Miền Bắc'), false);
   assert.equal(canEditRegion(user, 'Miền Nam'), false);
   assert.equal(canEditRegion({ role: 'viewer' }, 'Miền Trung'), false);
+});
+
+test('technician region is locked for every selection and missing assignments fail closed', () => {
+  const points = ['Miền Bắc', 'Miền Trung', 'Miền Nam'].map(region => ({ id: region, region }));
+  for (const { region } of points) {
+    const user = { role: 'technician', managedRegion: region };
+    for (const selection of ['ALL', 'UNASSIGNED', ...points.map(point => point.region)]) {
+      assert.equal(selectedWorkspaceRegion(user, selection), region);
+      assert.deepEqual(scopeWorkspace({ npps: points }, selectedWorkspaceRegion(user, selection)).npps, [{ id: region, region }]);
+    }
+  }
+  const missing = { role: 'technician', managedRegion: 'Toàn Quốc' };
+  assert.deepEqual(scopeWorkspace({ npps: points }, selectedWorkspaceRegion(missing, 'ALL')).npps, []);
+  assert.equal(selectedWorkspaceRegion({ role: 'admin' }, 'Miền Trung'), 'Miền Trung');
 });
