@@ -23,14 +23,22 @@ BEGIN
   RAISE EXCEPTION 'SECURITY_REGIONAL_READ_HELPER_DRIFT';
  END IF;
  FOREACH table_name IN ARRAY ARRAY['distributors','system_sets','dispensers','mixers','computers','printers','repair_tickets'] LOOP
-  IF NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=table_name
-    AND p.policyname='canonical_region_read' AND p.permissive='RESTRICTIVE' AND p.cmd='SELECT'
-    AND p.qual LIKE '%can_view_region%') THEN
-   SELECT string_agg(p.permissive || '/' || p.cmd || '/' || (p.qual LIKE '%can_view_region%')::text, ',')
+  -- Follow the policy's registered dependency instead of matching deparsed SQL text.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy policy
+    JOIN pg_class target ON target.oid = policy.polrelid
+    JOIN pg_namespace ns ON ns.oid = target.relnamespace
+    JOIN pg_depend dependency ON dependency.classid = 'pg_policy'::regclass
+      AND dependency.objid = policy.oid AND dependency.refclassid = 'pg_proc'::regclass
+    WHERE ns.nspname = 'public' AND target.relname = table_name
+      AND policy.polname = 'canonical_region_read' AND NOT policy.polpermissive AND policy.polcmd = 'r'
+      AND dependency.refobjid = 'public.can_view_region(text)'::regprocedure
+  ) THEN
+   SELECT string_agg(p.permissive || '/' || p.cmd || '/' || left(p.qual,120), ',')
      INTO policy_state FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=table_name
        AND p.policyname='canonical_region_read';
    RAISE EXCEPTION 'SECURITY_REGION_POLICY_DRIFT:%:%', table_name, coalesce(policy_state, 'missing');
-
   END IF;
  END LOOP;
  IF has_function_privilege('authenticated','public.get_technical_support_contacts()','execute') OR
