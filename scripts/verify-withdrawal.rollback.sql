@@ -5,6 +5,7 @@ DECLARE prefix text:='SYN-WITHDRAW-'||gen_random_uuid(); actor uuid:=gen_random_
   foreign_technician uuid:=gen_random_uuid(); foreign_session uuid:=gen_random_uuid();
   item record; total integer; payload jsonb;
   lifecycle boolean := to_regprocedure('public.guard_machine_lifecycle()') IS NOT NULL;
+  expected_install_error text;
 BEGIN
   IF to_regprocedure('public.initialize_staging_test_profile()') IS NULL THEN RAISE EXCEPTION 'STAGING_REQUIRED'; END IF;
   INSERT INTO auth.users(id,email,raw_app_meta_data,raw_user_meta_data) VALUES(actor,'nasun-rls-module2-'||actor||'@example.invalid','{"nasun_rls_fixture":true,"fixture_role":"admin","fixture_region":"Toàn Quốc"}','{}');
@@ -79,13 +80,15 @@ BEGIN
       IF total<>1 THEN RAISE EXCEPTION 'DEVICE_RELEASE_FAILED'; END IF;
     END LOOP;
   END IF;
+  expected_install_error := 'WITHDRAWN_SET_REQUIRES_NEW_ASSEMBLY';
+  IF lifecycle THEN expected_install_error := 'MACHINE_NOT_READY_FOR_INSTALLATION'; END IF;
   -- A repeated acknowledged operation returns the receipt rather than releasing twice.
   PERFORM public.execute_equipment_workflow(prefix,'WITHDRAW',payload);
   BEGIN
     UPDATE public.system_sets SET status='DA_LAP_DAT',npp_id=prefix WHERE set_code=prefix;
     RAISE EXCEPTION 'EMPTY_ARCHIVE_INSTALL_ALLOWED';
   EXCEPTION WHEN check_violation THEN
-    IF SQLERRM IS DISTINCT FROM CASE WHEN lifecycle THEN 'MACHINE_NOT_READY_FOR_INSTALLATION' ELSE 'WITHDRAWN_SET_REQUIRES_NEW_ASSEMBLY' END THEN RAISE; END IF;
+    IF SQLERRM IS DISTINCT FROM expected_install_error THEN RAISE; END IF;
   END;
 END $$;
 ROLLBACK;
