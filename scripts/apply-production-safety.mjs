@@ -41,6 +41,21 @@ if (!equipmentCodes && !installationLifecycle) {
 if (security) migrations.push('migrations/20261102063708_release_withdrawn_equipment.sql');
 const statements = await Promise.all(migrations.map(async name => (await readFile(`supabase/${name}`, 'utf8'))
   .replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '')));
+// Keep the approved staging contract aligned without modifying production policies.
+const stagingWarehouseBaseline = staging && deviceWarehouse ? `
+ALTER POLICY canonical_region_read ON public.distributors USING (public.can_view_region(region));
+ALTER POLICY canonical_region_read ON public.system_sets USING (public.can_view_region(region));
+DO $$ DECLARE target_table text; BEGIN
+  FOREACH target_table IN ARRAY ARRAY['dispensers','mixers','computers','printers'] LOOP
+    EXECUTE format('ALTER POLICY canonical_region_read ON public.%1$I USING (
+      public.get_my_role() IN (''admin'',''viewer'') OR EXISTS
+      (SELECT 1 FROM public.system_sets s WHERE s.set_code=%1$I.set_code AND public.can_view_region(s.region)))', target_table);
+  END LOOP;
+END $$;
+ALTER POLICY canonical_region_read ON public.repair_tickets USING (
+  public.get_my_role() IN ('admin','viewer') OR EXISTS
+  (SELECT 1 FROM public.distributors d WHERE d.id=repair_tickets.npp_id AND public.can_view_region(d.region)));
+` : '';
 const securityContract = (await readFile('scripts/verify-security-upgrade-state.sql', 'utf8'))
   .replace(/^BEGIN READ ONLY;\s*$/gm, '').replace(/^COMMIT;\s*$/gm, '');
 const snapshot = `
@@ -131,7 +146,7 @@ SELECT EXISTS (
 ${migrationSql}
 \endif
 ` : migrationSql;
-child.stdin.end((staging && deviceWarehouse ? '\\set VERBOSITY terse\n' : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + securityContract + verify);
+child.stdin.end((staging && deviceWarehouse ? '\\set VERBOSITY terse\n' : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + stagingWarehouseBaseline + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));
