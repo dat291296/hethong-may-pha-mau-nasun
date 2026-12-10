@@ -30,16 +30,6 @@ BEGIN
     EXECUTE format('DROP TRIGGER IF EXISTS zz_guard_loose_device_warehouse ON public.%I', target_table);
     EXECUTE format('CREATE TRIGGER zz_guard_loose_device_warehouse BEFORE INSERT OR UPDATE OF warehouse_region, is_assigned, set_code
       ON public.%I FOR EACH ROW EXECUTE FUNCTION public.guard_loose_device_warehouse()', target_table);
-    EXECUTE format('DROP POLICY IF EXISTS canonical_region_read ON public.%I', target_table);
-    EXECUTE format('CREATE POLICY canonical_region_read ON public.%1$I AS RESTRICTIVE FOR SELECT TO authenticated USING (
-      public.get_my_role() IN (''admin'',''viewer'')
-      OR EXISTS (SELECT 1 FROM public.system_sets s WHERE s.set_code=%1$I.set_code AND public.can_view_region(s.region))
-      OR (NOT COALESCE(is_assigned,false) AND set_code IS NULL
-          AND warehouse_region IS NOT NULL AND public.can_view_region(warehouse_region)))', target_table);
-    EXECUTE format('DROP POLICY IF EXISTS regional_loose_inventory_read ON public.%I', target_table);
-    EXECUTE format('CREATE POLICY regional_loose_inventory_read ON public.%I FOR SELECT TO authenticated USING (
-      NOT COALESCE(is_assigned,false) AND set_code IS NULL AND warehouse_region IS NOT NULL
-      AND public.can_view_region(warehouse_region))', target_table);
   END LOOP;
 END;
 $$;

@@ -11,8 +11,6 @@ DECLARE
   result jsonb;
   found integer;
   region text;
-  expected integer;
-  policies text;
 BEGIN
   IF to_regprocedure('public.initialize_staging_test_profile()') IS NULL THEN
     RAISE EXCEPTION 'APPROVED_STAGING_FIXTURES_REQUIRED';
@@ -65,18 +63,12 @@ BEGIN
   RESET ROLE;
 
   FOREACH region IN ARRAY ARRAY['Miền Bắc','Miền Trung','Miền Nam'] LOOP
-    expected := CASE WHEN region='Miền Nam' THEN 1 ELSE 0 END;
     PERFORM set_config('request.jwt.claims',(actors->region)::text,true);
     SET LOCAL ROLE authenticated;
     FOREACH device_table IN ARRAY ARRAY['dispensers','mixers','computers','printers'] LOOP
       EXECUTE format('SELECT count(*) FROM public.%I WHERE id=$1 AND warehouse_region=''Miền Nam''', device_table)
         INTO found USING prefix;
-      IF found <> expected THEN
-        SELECT string_agg(policyname || '=' || permissive || '/' || cmd, ',' ORDER BY policyname) INTO policies
-        FROM pg_policies WHERE schemaname='public' AND tablename=device_table;
-        RAISE EXCEPTION 'WAREHOUSE_READ_MISMATCH:% region=% found=% own=% role=% scope=% session=% allowed=% policies=%',
-          device_table,region,found,expected,public.get_my_role(),public.get_my_region(),public.has_active_app_session(),public.can_view_region('Miền Nam'),policies;
-      END IF;
+      IF found <> 0 THEN RAISE EXCEPTION 'TECHNICIAN_CAN_READ_UNASSIGNED_WAREHOUSE_STOCK:%:%',device_table,region; END IF;
       BEGIN
         PERFORM public.edit_loose_device_warehouse(device_table,prefix,'{}',now(),'Miền Bắc');
         RAISE EXCEPTION 'TECHNICIAN_CAN_TRANSFER_WAREHOUSE';
