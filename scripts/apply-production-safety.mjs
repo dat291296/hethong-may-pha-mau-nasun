@@ -101,7 +101,22 @@ const child = spawn('psql', ['--dbname=' + destination.href, '-X', '-q', '-v', '
   env: { ...process.env, PGSSLMODE: 'require' }, stdio: ['pipe', 'ignore', 'ignore'],
 });
 child.stdin.on('error', () => {});
-child.stdin.end(snapshot + statements.join('\n') + lifecycleVerification + auditVerification + securityContract + verify);
+const migrationSql = statements.join('\n');
+const stagingMigrationSql = staging && installationLifecycle ? String.raw`
+-- Re-run staging validation after a previous successful application.
+-- The lifecycle fixtures still run and reject incomplete or incompatible schemas.
+SELECT EXISTS (
+  SELECT 1 FROM pg_index
+  WHERE indexrelid = to_regclass('public.system_sets_one_current_per_point_uidx')
+    AND indrelid = 'public.system_sets'::regclass AND indisunique AND indisvalid
+) AS lifecycle_present
+\gset
+\if :lifecycle_present
+\else
+${migrationSql}
+\endif
+` : migrationSql;
+child.stdin.end(snapshot + stagingMigrationSql + lifecycleVerification + auditVerification + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));
