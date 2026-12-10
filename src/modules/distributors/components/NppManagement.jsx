@@ -5,7 +5,7 @@ import { displaySetCode } from '../../equipment/lib/equipmentCodes.js';
 import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
-import { POINT_TYPE_LABELS, pointType } from '../lib/pointTypes.js';
+import { installationPointName, POINT_TYPE_LABELS, pointType } from '../lib/pointTypes.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
 import { DataLoadingState, EmptyState, InputFeedback } from '../../../shared/components/DataState.jsx';
 import { validatePhone } from '../../../shared/security/sanitize.js';
@@ -323,7 +323,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
     try {
     const result = await onAddNpp({
       ...formData,
-      name: isC2 ? [formData.contactPerson, formData.address].map(value => value.trim()).filter(Boolean).join(' · ') || 'Điểm C2' : formData.name.trim(),
+      name: installationPointName(formData),
       id: newId,
       previewCode: formData.code,
       code: customCode ? formData.code.trim() : (isSupabaseConfigured ? null : nextNppCode(formData.region, codeCatalog || npps)),
@@ -364,7 +364,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
       const result = await onEditNpp({
         ...editingNpp,
         ...formData,
-        name: formData.pointType === 'C2' ? [formData.contactPerson, formData.address].map(value => value.trim()).filter(Boolean).join(' · ') || 'Điểm C2' : formData.name.trim(),
+        name: installationPointName(formData),
         code: customCode ? formData.code.trim() : editingNpp.region !== formData.region ? (isSupabaseConfigured ? null : nextNppCode(formData.region, codeCatalog || npps)) : (editingNpp.storedCode || null),
         googleMapsUrl: mapsUrl
       });
@@ -621,22 +621,18 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
                         {Object.entries(POINT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     </label>
-                    {formData.pointType === 'C2' ? <label className="form-group">NPP chủ quản
-                      <select className="form-select" required value={formData.parentNppId || ''} onChange={e => setFormData({ ...formData, parentNppId: e.target.value })}>
-                        <option value="">Chọn NPP chủ quản</option>
-                        {(codeCatalog || npps).filter(item => pointType(item) === 'NPP' && item.id !== editingNpp?.id).map(item => <option key={item.id} value={item.id}>{item.code || item.id} · {item.name}</option>)}
-                      </select>
-                    </label> : <div className="form-group">
-                      <label className="form-label">{formData.pointType === 'DEALER' ? 'Tên đại lý *' : 'Tên NPP *'}</label>
-                      <input 
-                        type="text" 
-                        className="form-input" 
-                        required 
-                        placeholder={formData.pointType === 'DEALER' ? 'Nhập tên đại lý' : 'Nhập tên NPP'}
-                        value={formData.name} 
-                        onChange={e => setFormData({ ...formData, name: e.target.value })} 
-                      />
-                    </div>}
+                    {formData.pointType === 'C2' && <ParentNppField
+                      catalog={pointCatalog}
+                      excludedId={editingNpp?.id}
+                      value={formData.parentNppId || ''}
+                      onChange={id => setFormData(previous => ({ ...previous, parentNppId: id }))}
+                    />}
+                    <label className="form-group">
+                      {formData.pointType === 'C2' ? 'Tên NPP (không bắt buộc)' : formData.pointType === 'DEALER' ? 'Tên đại lý *' : 'Tên NPP *'}
+                      <input type="text" className="form-input" required={formData.pointType !== 'C2'}
+                        placeholder={formData.pointType === 'DEALER' ? 'Nhập tên đại lý' : 'Nhập tên NPP'} value={formData.name}
+                        onChange={event => setFormData(previous => ({ ...previous, name: event.target.value }))} />
+                    </label>
                     <div className="form-group">
                       <label className="form-label">📞 Số Điện Thoại *</label>
                       <input type="text" className="form-input" required placeholder="09xx xxx xxx" aria-describedby="npp-phone-feedback" aria-invalid={!!formData.phone && !validatePhone(formData.phone).valid} value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} /><InputFeedback id="npp-phone-feedback" message={formData.phone ? validatePhone(formData.phone).error : null} />
@@ -897,4 +893,25 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
 
     </div>
   );
+}
+
+function ParentNppField({ catalog, excludedId, value, onChange }) {
+  const [search, setSearch] = useState('');
+  const parents = catalog.filter(point => pointType(point) === 'NPP' && point.id !== excludedId);
+  const matches = parents.filter(point => matchesSearch(search, [point.name, point.code, point.id]));
+  const selected = parents.find(point => point.id === value);
+  const options = selected && !matches.includes(selected) ? [selected, ...matches] : matches;
+  return <div className="form-group">
+    <label>Tìm NPP chủ quản theo tên
+      <input className="form-input" type="search" value={search} placeholder="Nhập tên hoặc mã NPP" onChange={event => setSearch(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
+    </label>
+    <label>NPP chủ quản
+      <select className="form-select" required value={value} onChange={event => onChange(event.target.value)}>
+        <option value="">Chọn NPP chủ quản</option>
+        {options.map(point => <option key={point.id} value={point.id}>{point.code || point.id} · {point.name}</option>)}
+      </select>
+    </label>
+    {search.trim() && matches.length === 0 && <small role="status">Không tìm thấy NPP phù hợp.</small>}
+  </div>;
 }

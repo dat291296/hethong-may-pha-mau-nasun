@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SERVICE_CHECKLIST,FAILURE_COMPONENTS,failureComponents,summarizeFailureComponents,requiresRepairReturn,isRepairAwaitingReturn,repairReturnLabel,repairProcessingBadge,isRepairAwaitingProcessing} from '../src/modules/repairs/lib/repairClassification.js';
+import {SERVICE_CHECKLIST,FAILURE_COMPONENTS,failureComponents,summarizeFailureComponents,requiresRepairReturn,isRepairAwaitingReturn,repairReturnLabel,repairProcessingBadge,repairQueueCounts,isRepairAwaitingProcessing} from '../src/modules/repairs/lib/repairClassification.js';
 import {repairMissingFields} from '../src/modules/repairs/lib/repairCompleteness.js';
 import {repairNeedsAction} from '../src/modules/fieldwork/lib/teamWorkspace.js';
 
@@ -31,4 +31,14 @@ test('only inspection and functional test contribute to required service checkli
  const ticket={fieldVisitStatus:'completed',serviceChecklist:{inspection:true,functionalTest:true,returnRequired:true}};
  assert.ok(!repairMissingFields(ticket).includes('Checklist công tác'));
  assert.ok(repairMissingFields({...ticket,serviceChecklist:{inspection:true}}).includes('Checklist công tác'));
+});
+
+test('repair overview counts each ticket once in the total while categories can overlap', () => {
+  const unsentExchange = { actionDirection: 'Xuất đổi', processingStatus: 'Đang xử lý', customerReturnStatus: 'Chưa gửi trả' };
+  const returnedExchange = { ...unsentExchange, processingStatus: 'Đã xử lý', customerReturnStatus: 'Đã gửi trả' };
+  const localRepair = { actionDirection: 'Sửa chữa', processingStatus: 'Đã xử lý', customerReturnStatus: 'Chưa gửi trả' };
+  assert.deepEqual(repairQueueCounts([unsentExchange, returnedExchange, localRepair]), {
+    total: 3, pending: 1, awaitingReturn: 1, exchanges: 2,
+  });
+  assert.equal(repairReturnLabel(unsentExchange), 'NPP chưa gửi trả');
 });

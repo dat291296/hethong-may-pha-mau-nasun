@@ -1,12 +1,11 @@
 import { calendarDaysUntil } from '../../../shared/utils/dateUtils.js';
-import { repairProcessingBadge } from '../../repairs/lib/repairClassification.js';
+import { repairQueueCounts, REPAIR_AWAITING_RETURN_LABEL } from '../../repairs/lib/repairClassification.js';
 
-const repairLabels = ['Chưa xử lý', 'Đang xử lý', 'Đã xử lý', 'Trạng thái khác'];
+const repairLabels = ['Chờ sửa / đang xử lý', REPAIR_AWAITING_RETURN_LABEL, 'Phiếu xuất đổi máy'];
 const maintenanceLabels = ['Quá hạn', 'Đến hạn trong 30 ngày', 'Hạn sau 30 ngày', 'Chưa có lịch'];
 const tones = ['amber', 'cyan', 'green', 'muted'];
 
-function StatusChart({ title, labels, counts, ready, unit, action, onOpen }) {
-  const total = counts.reduce((sum, count) => sum + count, 0);
+function StatusChart({ title, labels, counts, total = counts.reduce((sum, count) => sum + count, 0), ready, unit, action, onOpen }) {
   return (
     <article className="glass-panel dashboard-operation-chart">
       <h3>{title}</h3>
@@ -26,12 +25,8 @@ function StatusChart({ title, labels, counts, ready, unit, action, onOpen }) {
 }
 
 export default function DashboardOperationsCharts({ machines, tickets, machinesReady, repairsReady, today, onOpenRepairs, onOpenMaintenance }) {
-  const repairCounts = [0, 0, 0, 0];
+  const repairs = repairQueueCounts(tickets);
   const maintenanceCounts = [0, 0, 0, 0];
-  for (const ticket of tickets) {
-    const index = repairLabels.indexOf(repairProcessingBadge(ticket).label);
-    repairCounts[index < 0 ? 3 : index]++;
-  }
   for (const machine of machines) {
     const days = calendarDaysUntil(machine.nextMaintenanceDue, today);
     if (days === null) maintenanceCounts[3]++;
@@ -40,8 +35,8 @@ export default function DashboardOperationsCharts({ machines, tickets, machinesR
     else maintenanceCounts[2]++;
   }
   return <section className="dashboard-chart-grid dashboard-operation-grid" aria-label="Xử lý máy và lịch bảo trì">
-    <StatusChart title="Xử lý máy" labels={repairLabels} counts={repairCounts} ready={repairsReady}
-      unit="phiếu sửa và đổi trả" action="Xem lịch sử xử lý" onOpen={onOpenRepairs} />
+    <StatusChart title="Tổng phiếu xử lý, sửa chữa" labels={repairLabels} counts={[repairs.pending, repairs.awaitingReturn, repairs.exchanges]} total={repairs.total} ready={repairsReady}
+      unit="phiếu" action="Xem lịch sử xử lý" onOpen={onOpenRepairs} />
     <StatusChart title="Lịch bảo trì" labels={maintenanceLabels} counts={maintenanceCounts} ready={machinesReady}
       unit="bộ máy đang lắp" action="Mở lịch bảo trì" onOpen={onOpenMaintenance} />
   </section>;
