@@ -118,16 +118,23 @@ const warehouseVerification = staging && deviceWarehouse
     + '\nROLLBACK TO SAVEPOINT warehouse_fixture;\n'
   : '';
 const child = spawn('psql', ['--dbname=' + destination.href, '-X', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  env: { ...process.env, PGSSLMODE: 'require' }, stdio: ['pipe', 'ignore', staging && deviceWarehouse ? 'pipe' : 'ignore'],
+  env: { ...process.env, PGSSLMODE: 'require' }, stdio: ['pipe', 'ignore', deviceWarehouse ? 'pipe' : 'ignore'],
 });
 child.stdin.on('error', () => {});
-if (staging && deviceWarehouse) {
+if (deviceWarehouse) {
   let diagnostics = '';
   child.stderr.on('data', chunk => { if (diagnostics.length < 12000) diagnostics += String(chunk); });
   child.on('exit', code => {
     if (!code) return;
     for (const line of diagnostics.split(/\r?\n/)) {
-      if (/^ERROR:\s|^CONTEXT:  PL\/pgSQL function|^psql: error:/.test(line)) console.error(line.slice(0, 270));
+      if (staging && /^ERROR:\s|^CONTEXT:  PL\/pgSQL function/.test(line)) console.error(line.slice(0, 270));
+      if (!staging) {
+        const state = line.match(/^ERROR:\s+([A-Z0-9]{5}):/)?.[1];
+        if (state) {
+          const guard = line.match(/\b(?:SECURITY_[A-Z_]+|RELEASE_DATA_PRESERVATION_FAILED)\b/)?.[0];
+          console.error('Warehouse migration SQLSTATE ' + state + (guard ? ' (' + guard + ')' : ''));
+        }
+      }
     }
   });
 }
@@ -146,7 +153,7 @@ SELECT EXISTS (
 ${migrationSql}
 \endif
 ` : migrationSql;
-child.stdin.end((staging && deviceWarehouse ? '\\set VERBOSITY terse\n' : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + stagingWarehouseBaseline + securityContract + verify);
+child.stdin.end((deviceWarehouse ? (staging ? '\\set VERBOSITY terse\n' : '\\set VERBOSITY verbose\n') : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + auditVerification + stagingWarehouseBaseline + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));
