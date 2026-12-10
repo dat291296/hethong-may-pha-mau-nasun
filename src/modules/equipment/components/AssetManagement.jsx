@@ -890,7 +890,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <span className="badge badge-info" style={{ fontSize: '0.75rem', padding: '4px 10px' }}>
-              {stockSets.length} bộ đã ghép · {looseInventoryGroups.reduce((total, group) => total + group.items.length, 0)} thiết bị rời rời
+              {stockSets.length} bộ đã ghép · {looseInventoryGroups.reduce((total, group) => total + group.items.length, 0)} thiết bị rời
             </span>
           </div>
         </div>
