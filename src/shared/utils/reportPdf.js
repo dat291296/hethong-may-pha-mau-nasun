@@ -258,6 +258,13 @@ export async function downloadReportPdf(title, metadata, sections, charts = [], 
 // This also keeps exports independent of remote font services and PDF font encodings.
 export async function buildDashboardReportPdf(title, metadata, sections, charts, summary) {
   await document.fonts?.ready;
+  const brandName = summary.brandName || 'NASUN';
+  const logos = await Promise.all((summary.logos || []).map(async ({ src }) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image;
+  }));
   const large = summary.paperSize === 'A3';
   const width = large ? 1754 : 1240;
   const height = large ? 2480 : 1754;
@@ -304,7 +311,7 @@ export async function buildDashboardReportPdf(title, metadata, sections, charts,
   };
   const finishPage = () => {
     rect(margin, height - 76, usable, 1, '#cfdde3');
-    text('NASUN  /  BÁO CÁO VẬN HÀNH NỘI BỘ', margin, height - 57, 17, '#647787', true);
+    text(brandName + '  /  BÁO CÁO VẬN HÀNH NỘI BỘ', margin, height - 57, 17, '#647787', true);
     text(`${large ? 'A3' : 'A4'}  ·  ${String(pages.length + 1).padStart(2, '0')}`, width - margin, height - 57, 18, '#647787', false, 'right');
     const encoded = canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
     pages.push({ width, height, bytes: Uint8Array.from(atob(encoded), character => character.charCodeAt(0)) });
@@ -313,9 +320,19 @@ export async function buildDashboardReportPdf(title, metadata, sections, charts,
     rect(0, 0, width, height, '#ffffff');
     if (first) {
       rect(0, 0, width, 292, '#102f46');
-      rect(margin, 52, 8, 35, '#39c9b2');
-      text('NASUN', margin + 24, 48, 35, '#ffffff', true);
-      text('TECHNICAL OPERATIONS', width - margin, 58, 18, '#9fc8d6', true, 'right');
+      if (logos.length) {
+        logos.forEach((image, index) => {
+          const x = margin + index * 246;
+          const scale = Math.min(210 / image.naturalWidth, 66 / image.naturalHeight);
+          const w = image.naturalWidth * scale;
+          const h = image.naturalHeight * scale;
+          rect(x, 28, 226, 78, '#ffffff');
+          ctx.drawImage(image, x + (226 - w) / 2, 28 + (78 - h) / 2, w, h);
+        });
+      } else {
+        text(brandName, margin, 55, 28, '#ffffff', true);
+      }
+      text('VẬN HÀNH KỸ THUẬT', width - margin, 58, 18, '#a8e2dc', true, 'right');
       text('BÁO CÁO HỆ THỐNG', margin, 117, 45, '#ffffff', true);
       text('MÁY PHA MÀU', margin, 170, 45, '#ffffff', true);
       text(summary.period || title, margin, 239, 24, '#a8e2dc');
@@ -327,7 +344,7 @@ export async function buildDashboardReportPdf(title, metadata, sections, charts,
       y += 16;
     } else {
       rect(margin, 41, 6, 28, '#15a998');
-      text('NASUN / BÁO CÁO HỆ THỐNG', margin + 20, 43, 21, '#153c55', true);
+      text(brandName + ' / BÁO CÁO HỆ THỐNG', margin + 20, 43, 21, '#153c55', true);
       text(summary.period || '', width - margin, 45, 19, '#647787', false, 'right');
       rect(margin, 89, usable, 1, '#d8e3e8');
       y = 119;
@@ -478,7 +495,7 @@ export async function buildDashboardReportPdf(title, metadata, sections, charts,
     }
   };
   // Overview first, then health and operational detail in the same order as the report options.
-  const repairCharts = charts.filter(([label]) => /Xử lý trong kỳ|Phiếu theo loại/.test(label));
+  const repairCharts = charts.filter(([label]) => /Xử lý trong kỳ|Phiếu theo loại|Số sự cố theo loại/.test(label));
   chartCards(charts.filter(item => !repairCharts.includes(item)));
   if (summary.health) {
     sectionIndex++;
@@ -496,7 +513,7 @@ export async function buildDashboardReportPdf(title, metadata, sections, charts,
     text(total ? `${(faulty / total * 100).toFixed(1)}%` : '—', centerX, centerY - 25, 38, '#163c54', true, 'center');
     text('có lỗi trong kỳ', centerX, centerY + 26, 18, '#647787', false, 'center');
     const legendX = margin + 300;
-    text('THIẾT BỊ HIỆN ĐANG HOẠT ĐỘNG', legendX, y + 30, 20, '#647787', true);
+    text('THIẾT BỊ ĐÃ LẮP ĐỦ LIÊN KẾT', legendX, y + 30, 20, '#647787', true);
     text(Number(total).toLocaleString('vi-VN'), legendX, y + 64, 44, '#163c54', true);
     for (const [index, [label, value, color]] of [
       ['Có lỗi trong kỳ', faulty, '#d68b32'],
@@ -506,11 +523,11 @@ export async function buildDashboardReportPdf(title, metadata, sections, charts,
       text(`${label}: ${value}`, legendX + 28, y + 125 + index * 42, 23);
     }
     y += 263;
-    chart('Sức khỏe thiết bị đang vận hành', summary.health.operatingStats.map(row => ({ label: row.name, count: row.rate })), true);
-    paragraph('Tỷ lệ = thiết bị hiện đang hoạt động có lỗi trong kỳ / thiết bị hiện đang hoạt động đủ dữ liệu liên kết. Không phải tỷ lệ lỗi của toàn bộ lịch sử vận hành.', 20);
+    chart('Tỷ lệ hỏng hóc theo loại thiết bị', summary.health.operatingStats.map(row => ({ label: row.name, count: row.rate })), true);
+    paragraph('Tỷ lệ = số thiết bị có lỗi trong kỳ / số thiết bị đã lắp đủ điều kiện liên kết. Mỗi thiết bị có lỗi chỉ được tính một lần.', 20);
     const excluded = summary.health.operatingStats.reduce((sum, row) => sum + row.excluded, 0);
     if (excluded) paragraph(`${excluded} lượt liên kết thiết bị chưa đủ điều kiện tính mẫu số.`, 20, '#8a6127');
-    table('Chi tiết sức khỏe thiết bị', ['Thiết bị', 'Đang hoạt động', 'Có lỗi trong kỳ', 'Tỷ lệ'], summary.health.operatingStats.map(row => [row.name, row.operating, row.faulty, row.rate == null ? 'Chưa đủ dữ liệu' : row.rate.toFixed(1) + '%']), [1.3, 1, 1, 1.1]);
+    table('Chi tiết sức khỏe thiết bị', ['Thiết bị', 'Đủ liên kết', 'Có lỗi trong kỳ', 'Tỷ lệ'], summary.health.operatingStats.map(row => [row.name, row.operating, row.faulty, row.rate == null ? 'Chưa đủ dữ liệu' : row.rate.toFixed(1) + '%']), [1.3, 1, 1, 1.1]);
   }
   const reportTables = summary.tables || [];
   for (const item of reportTables.filter(([label]) => !/sửa chữa/i.test(label))) table(...item);

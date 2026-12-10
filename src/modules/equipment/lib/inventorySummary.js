@@ -1,4 +1,5 @@
 import { nextEquipmentCode } from './equipmentCodes.js';
+import { canInstallFromWarehouse } from './machineLifecycle.js';
 
 const categories = { dispensers: 'dispenser', mixers: 'mixer', computers: 'computer', printers: 'printer' };
 
@@ -13,7 +14,7 @@ export function summarizeInventory({ systemSets = [], ...devices }) {
   const stockSets = systemSets.filter(set => set.status === 'TRONG_KHO');
   for (const table of Object.keys(categories)) loose[table] = stock[table].slice(completeFromLooseDevices);
   return { stock, stockSets, loose, completeFromLooseDevices,
-    totalReadySets: stockSets.length + completeFromLooseDevices,
+    totalReadySets: stockSets.filter(canInstallFromWarehouse).length + completeFromLooseDevices,
     totalSets: systemSets.length + completeFromLooseDevices };
 }
 

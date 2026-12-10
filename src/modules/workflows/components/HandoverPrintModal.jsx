@@ -1,3 +1,4 @@
+import { warehouseLabel } from '../../equipment/lib/machineLifecycle.js';
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import React from 'react';
 import { Printer, X } from 'lucide-react';
@@ -5,7 +6,7 @@ import { Printer, X } from 'lucide-react';
 export default function HandoverPrintModal({ protocolData, onClose }) {
   if (!protocolData) return null;
 
-  const { set, npp, mode, technician, date, notes, reason, photos } = protocolData;
+  const { set, npp, mode, technician, date, notes, reason, photos, warehouseRegion } = protocolData;
 
   const handlePrint = () => {
     window.print();
@@ -53,6 +54,7 @@ export default function HandoverPrintModal({ protocolData, onClose }) {
             <p><strong>BÊN A (BÊN BÀN GIAO / ĐƠN VỊ PHÁT HÀNH MÁY):</strong></p>
             <p>- Đại diện: <strong>Công Ty Sơn & Thiết Bị Máy Pha Màu Trung Tâm</strong></p>
             <p>- Kỹ thuật viên thực hiện: <strong>{technician || 'Nguyễn Văn Hùng'}</strong></p>
+            {mode === 'WITHDRAW' && <p>- Kho nhận: <strong>{warehouseLabel(warehouseRegion)}</strong></p>}
           </div>
 
           <div style={{ marginBottom: '20px' }}>

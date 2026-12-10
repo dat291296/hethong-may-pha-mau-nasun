@@ -1,0 +1,19 @@
+.work-queue-hero { border-left-color: var(--accent-cyan); }
+.work-queue-stat[aria-pressed="true"] { border-color: var(--accent-cyan); background: color-mix(in srgb, var(--bg-card) 87%, var(--accent-cyan)); }
+.work-queue-stat strong { font-variant-numeric: tabular-nums; }
+.work-queue-toolbar[hidden] { display: none; }
+.work-queue-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.work-queue-list-heading h2 { font-size: 1.07rem; }
+.work-queue-list-heading span, .work-queue-quality-card p { color: var(--text-muted); font-size: .83rem; }
+.work-queue-card.is-overdue .work-queue-card-icon { color: var(--accent-rose); background: color-mix(in srgb, var(--bg-card) 85%, var(--accent-rose)); }
+.work-queue-quality-card { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px; border-left: 3px solid var(--accent-amber); overflow-wrap: anywhere; }
+.work-queue-quality-card h3 { font-size: 1rem; }
+.work-queue-quality-card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.work-queue-quality-card li { background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 6px; padding: 3px 8px; font-size: .8rem; }
+.technician-work-queue :is(button,select,a):focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .work-queue-quality-card { align-items: stretch; flex-direction: column; }
+  .work-queue-card-top { flex-wrap: wrap; }
+  .work-queue-actions { grid-column: 1 / -1; }
+  .work-queue-quality-card button { min-height: 44px; justify-content: center; }
+}

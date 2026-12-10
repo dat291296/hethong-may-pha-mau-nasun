@@ -4,6 +4,8 @@ DO $$
 DECLARE prefix text:='SYN-WITHDRAW-'||gen_random_uuid(); actor uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); technician uuid:=gen_random_uuid();
   foreign_technician uuid:=gen_random_uuid(); foreign_session uuid:=gen_random_uuid();
   item record; total integer; payload jsonb;
+  lifecycle boolean := to_regprocedure('public.guard_machine_lifecycle()') IS NOT NULL;
+  expected_install_error text;
 BEGIN
   IF to_regprocedure('public.initialize_staging_test_profile()') IS NULL THEN RAISE EXCEPTION 'STAGING_REQUIRED'; END IF;
   INSERT INTO auth.users(id,email,raw_app_meta_data,raw_user_meta_data) VALUES(actor,'nasun-rls-module2-'||actor||'@example.invalid','{"nasun_rls_fixture":true,"fixture_role":"admin","fixture_region":"Toàn Quốc"}','{}');
@@ -23,6 +25,7 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=prefix||'-WAREHOUSE' AND status='TRONG_KHO') THEN RAISE EXCEPTION 'WAREHOUSE_MAINTENANCE_MISCLASSIFIED'; END IF;
   INSERT INTO public.distributors(id,name,region,status) VALUES(prefix,'Synthetic withdrawal NPP','Miền Trung','Đang hợp tác');
   INSERT INTO public.system_sets(set_code,npp_id,npp_name,region,status,dispenser_serial) VALUES(prefix,prefix,'Synthetic withdrawal NPP','Miền Trung','DA_LAP_DAT','SYN-SERIAL');
+  IF lifecycle THEN UPDATE public.system_sets SET ownership='COMPANY' WHERE set_code=prefix; END IF;
   INSERT INTO public.dispensers(id,model,set_code,is_assigned) VALUES(prefix,'Synthetic',prefix,true);
   INSERT INTO public.mixers(id,model,set_code,is_assigned) VALUES(prefix,'Synthetic',prefix,true);
   INSERT INTO public.computers(id,set_code,is_assigned) VALUES(prefix,prefix,true);
@@ -61,18 +64,31 @@ BEGIN
         AND w.region='Miền Trung' AND w.technician='Synthetic Central technician'
     ) THEN RAISE EXCEPTION 'WITHDRAWAL_HISTORY_LOST'; END IF;
   END IF;
-  IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=prefix AND npp_id IS NULL AND status='DA_THU_HOI' AND dispenser_id IS NULL AND mixer_id IS NULL AND computer_id IS NULL AND printer_id IS NULL AND dispenser_serial='SYN-SERIAL') THEN RAISE EXCEPTION 'PARENT_RELEASE_FAILED'; END IF;
-  FOR item IN SELECT unnest(ARRAY['dispensers','mixers','computers','printers']) tbl LOOP
-    EXECUTE format('SELECT count(*) FROM public.%I WHERE id=$1 AND set_code IS NULL AND is_assigned=false',item.tbl) INTO total USING prefix;
-    IF total<>1 THEN RAISE EXCEPTION 'DEVICE_RELEASE_FAILED'; END IF;
-  END LOOP;
+  IF lifecycle THEN
+    IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=prefix AND npp_id IS NULL
+      AND status='TRONG_KHO' AND region='Miền Trung' AND warehouse_state='WAITING_RECEIPT'
+      AND withdrawn_point_id=prefix AND dispenser_id=prefix AND mixer_id=prefix AND computer_id=prefix AND printer_id=prefix)
+      THEN RAISE EXCEPTION 'WAREHOUSE_RECEIPT_MISMATCH'; END IF;
+    FOR item IN SELECT unnest(ARRAY['dispensers','mixers','computers','printers']) tbl LOOP
+      EXECUTE format('SELECT count(*) FROM public.%I WHERE id=$1 AND set_code=$1 AND is_assigned=true',item.tbl) INTO total USING prefix;
+      IF total<>1 THEN RAISE EXCEPTION 'DEVICE_ASSEMBLY_NOT_RETAINED'; END IF;
+    END LOOP;
+  ELSE
+    IF NOT EXISTS(SELECT 1 FROM public.system_sets WHERE set_code=prefix AND npp_id IS NULL AND status='DA_THU_HOI' AND dispenser_id IS NULL AND mixer_id IS NULL AND computer_id IS NULL AND printer_id IS NULL AND dispenser_serial='SYN-SERIAL') THEN RAISE EXCEPTION 'PARENT_RELEASE_FAILED'; END IF;
+    FOR item IN SELECT unnest(ARRAY['dispensers','mixers','computers','printers']) tbl LOOP
+      EXECUTE format('SELECT count(*) FROM public.%I WHERE id=$1 AND set_code IS NULL AND is_assigned=false',item.tbl) INTO total USING prefix;
+      IF total<>1 THEN RAISE EXCEPTION 'DEVICE_RELEASE_FAILED'; END IF;
+    END LOOP;
+  END IF;
+  expected_install_error := 'WITHDRAWN_SET_REQUIRES_NEW_ASSEMBLY';
+  IF lifecycle THEN expected_install_error := 'MACHINE_NOT_READY_FOR_INSTALLATION'; END IF;
   -- A repeated acknowledged operation returns the receipt rather than releasing twice.
   PERFORM public.execute_equipment_workflow(prefix,'WITHDRAW',payload);
   BEGIN
     UPDATE public.system_sets SET status='DA_LAP_DAT',npp_id=prefix WHERE set_code=prefix;
     RAISE EXCEPTION 'EMPTY_ARCHIVE_INSTALL_ALLOWED';
   EXCEPTION WHEN check_violation THEN
-    IF SQLERRM<>'WITHDRAWN_SET_REQUIRES_NEW_ASSEMBLY' THEN RAISE; END IF;
+    IF SQLERRM IS DISTINCT FROM expected_install_error THEN RAISE; END IF;
   END;
 END $$;
 ROLLBACK;

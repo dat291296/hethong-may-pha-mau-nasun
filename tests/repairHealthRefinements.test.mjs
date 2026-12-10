@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeCalendarDate,normalizeDateFields,normalizeOptionalTimestamp} from '../src/shared/utils/dateUtils.js';
 import {saveSystemSetEdit} from '../src/modules/equipment/lib/systemSetEdit.js';
-import {buildSystemHealth} from '../src/modules/dashboard/lib/systemHealth.js';
+import {buildSystemHealth,countIncidentsByEquipment} from '../src/modules/dashboard/lib/systemHealth.js';
 import {repairListPage,repairStringList,hasMalformedRepairLists,uniqueAssignedMachine,getRepairTicketYear} from '../src/modules/repairs/lib/repairList.js';
 test('calendar dates preserve valid dates, convert Vietnamese input and reject impossible dates',()=>{
  for(const value of ['', '  ',null,undefined])assert.equal(normalizeCalendarDate(value),null);
@@ -65,4 +65,23 @@ test('repair autofill never guesses which machine belongs to an NPP with multipl
  assert.equal(uniqueAssignedMachine([machine,{...machine,setCode:'S2'}],'N1'),null);
  assert.equal(uniqueAssignedMachine([{...machine,status:'DA_THU_HOI'}],'N1'),null);
  assert.equal(uniqueAssignedMachine([machine],'OTHER'),null);
+});
+
+
+test('health state uses recorded operation instead of inferring running from installation or tickets',()=>{
+ const machines=['RUNNING','DEGRADED','STOPPED','EXTERNAL_REPAIR',undefined].map((operatingState,index)=>({...machine,setCode:`S${index}`,operatingState}));
+ machines.push({...machine,status:'TRONG_KHO',operatingState:'RUNNING'});
+ machines.push({...machine,status:'DA_THU_HOI',operatingState:'STOPPED'});
+ const result=health({machines});
+ assert.deepEqual(result.states.map(row=>row.total),[2,2,2,1]);
+ assert.equal(result.states.reduce((total,row)=>total+row.total,0),machines.length);
+ assert.deepEqual(health({machines,nppId:'OTHER'}).states.map(row=>row.total),[0,0,0,0]);
+});
+
+test('incident chart groups legacy equipment labels while keeping repeated tickets and unclassified records', () => {
+ const tickets = ['AIO', 'Case', 'Màn hình', 'QL700', 'Máy chiết', 'Máy chiết', ''].map(productCategory => ({ productCategory }));
+ assert.deepEqual(countIncidentsByEquipment(tickets), [
+  { label: 'Máy tính', count: 3 }, { label: 'Máy chiết', count: 2 },
+  { label: 'Máy lắc', count: 0 }, { label: 'Máy in', count: 1 }, { label: 'Khác / chưa rõ', count: 1 },
+ ]);
 });

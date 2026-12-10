@@ -9,7 +9,8 @@ const limits = {
   assetManagement: 550 * 1024,
   excel: 1024 * 1024,
   documentPreview: 150 * 1024,
-  totalJavaScript: 2810 * 1024
+  // Allow 30 KiB for the dashboard, A4 report, and equipment lifecycle modules.
+  totalJavaScript: 2840 * 1024
 };
 
 const indexHtml = await readFile(join(distDir, 'index.html'), 'utf8');

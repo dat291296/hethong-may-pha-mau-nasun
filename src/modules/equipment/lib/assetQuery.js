@@ -23,7 +23,7 @@ const summaryColumns = {
   mixers: `${deviceBase},model,type,management_code`,
   computers: `${deviceBase},type,management_code`,
   printers: `${deviceBase},model`,
-  system_sets: `${setSummary},management_code`,
+  system_sets: `${setSummary},management_code,ownership,operating_state,warehouse_state,withdrawn_point_id,withdrawn_at,stopped_at,restored_at,service_appointment_at,service_technician,lifecycle_note`,
 };
 const detailColumns = {
   ...summaryColumns,

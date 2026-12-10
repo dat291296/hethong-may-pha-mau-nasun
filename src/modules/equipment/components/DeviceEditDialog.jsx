@@ -1,3 +1,4 @@
+import { machineLocation } from '../lib/machineLifecycle.js';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
 import React from 'react';
 import { displayEquipmentCode, hasEditableDeviceCode } from '../lib/equipmentCodes.js';
@@ -206,7 +207,7 @@ export default function DeviceEditDialog({ closeDeviceEditor, deviceDraft, editF
                             <option value="">-- Chọn bộ máy / NPP --</option>
                             {systemSets.map(s => (
                               <option key={s.setCode} value={s.setCode}>
-                                {displayEquipmentCode(s)} — {s.nppName || 'Kho Trung Tâm'}
+                                {displayEquipmentCode(s)} — {machineLocation(s)}
                               </option>
                             ))}
                           </select>

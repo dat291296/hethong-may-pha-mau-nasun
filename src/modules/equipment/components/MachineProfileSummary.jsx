@@ -1,4 +1,5 @@
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
+import { machineLocation } from '../lib/machineLifecycle.js';
 import React from 'react';
 import { contactLinks } from '../../handbook/lib/technicalResources.js';
 import { isUnknownSerial } from '../lib/deviceSerial.js';
@@ -7,7 +8,7 @@ const labels = {dispenser:'Máy chiết', mixer:'Máy lắc', computer:'Máy tí
 export function MachineProfileSummary({machine, profile, showEquipment=true}) {
   const links = contactLinks(profile.npp || {});
   return <section className="machine-summary" aria-label="Tổng quan hồ sơ máy">
-    <div className="machine-summary-context"><strong>{displayEquipmentCode(machine)}</strong><span>{profile.npp?.name || machine.nppName || 'Kho tổng trung tâm'}</span><span>{machine.province || machine.region || 'Chưa ghi nhận khu vực'}</span></div>
+    <div className="machine-summary-context"><strong>{displayEquipmentCode(machine)}</strong>{profile.npp?.pointType === 'C2' && <span className="point-type-badge point-type-c2">C2</span>}<span>{machineLocation(machine, profile.npp)}</span></div>
     {showEquipment && <div className="machine-summary-grid">{profile.devices.map(({category,device}) => <article key={category}>
       <span>{labels[category]}</span><strong>{device?.model || machine[category+'Model'] || (category === 'computer' && machine.computerType) || 'Chưa có model'}</strong>
       <code>{category === 'computer' ? 'Seri: Không yêu cầu' : `Seri: ${isUnknownSerial(device?.serial || machine[category+'Serial']) ? '⚠ Chưa có seri' : (device?.serial || machine[category+'Serial'])}`}</code>

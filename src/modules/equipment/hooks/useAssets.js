@@ -602,15 +602,16 @@ export function useAssets() {
     if (!isSupabaseConfigured) {
       if (isDisplayCodeChanged) requireAvailableEquipmentCode('set', editedCode, assetStateRef.current.system_sets, original);
       persisted = { queued: false };
-    } else if (isDisplayCodeChanged) {
-      if (!navigator.onLine) throw createPersistenceError('Cần kết nối mạng để đổi mã bộ máy. Bản nháp được giữ nguyên.');
+    } else if (isDisplayCodeChanged || updates.requireOnline) {
+      if (!navigator.onLine) throw createPersistenceError('Cần kết nối mạng để xác nhận thay đổi bộ máy.');
       persisted = { ...await write(), queued: false };
     } else persisted = await persistMutation({
       online:navigator.onLine,
       write:async()=>{try {return await write();}catch(error){return {data:null,error};}},
       queue:()=>enqueueOfflineAction('UPDATE_SYSTEM_SET',{targetSetCode:oldSetCode,data:dbPayload,expectedRevision:updates.expectedRevision})
     });
-    const rows = updateRows('system_sets', prev => prev.map(item => item.setCode === oldSetCode ? { ...item, ...updates, managementCode: editedCode, isUpdated: true, updatedAt: persisted.data?.[0]?.updated_at || item.updatedAt } : item));
+    const { requireOnline: _requireOnline, ...localUpdates } = updates;
+    const rows = updateRows('system_sets', prev => prev.map(item => item.setCode === oldSetCode ? { ...item, ...localUpdates, managementCode: editedCode, isUpdated: true, updatedAt: persisted.data?.[0]?.updated_at || item.updatedAt } : item));
     await persistAssetsLocal('system_sets', rows);
     return persisted;
     });
@@ -747,6 +748,16 @@ function mapDbToPrinter(row) {
 }
 function mapDbToSystemSet(row) {
   return {
+    ownership: row.ownership,
+    operatingState: row.operating_state ?? row.operatingState,
+    warehouseState: row.warehouse_state ?? row.warehouseState,
+    withdrawnPointId: row.withdrawn_point_id ?? row.withdrawnPointId,
+    withdrawnAt: row.withdrawn_at ?? row.withdrawnAt,
+    stoppedAt: row.stopped_at ?? row.stoppedAt,
+    restoredAt: row.restored_at ?? row.restoredAt,
+    serviceAppointmentAt: row.service_appointment_at ?? row.serviceAppointmentAt,
+    serviceTechnician: row.service_technician ?? row.serviceTechnician,
+    lifecycleNote: row.lifecycle_note ?? row.lifecycleNote,
     managementCode: row.management_code ?? row.managementCode,
     updatedAt: row.updated_at || row.updatedAt, setCode: row.set_code || row.setCode, nppId: row.npp_id || row.nppId, nppName: row.npp_name || row.nppName, region: row.region, province: row.province,
     status: row.status, dispenserId: row.dispenser_id || row.dispenserId, dispenserModel: row.dispenser_model || row.dispenserModel, dispenserSerial: row.dispenser_serial || row.dispenserSerial,
@@ -865,9 +876,17 @@ function sanitizeDeviceForDb(category, data, tempId) {
 
 function mapSystemSetToDb(obj) {
   const dbObj = {};
+  if ('ownership' in obj) dbObj.ownership = obj.ownership || null;
+  if ('operatingState' in obj) dbObj.operating_state = obj.operatingState || null;
+  if ('warehouseState' in obj) dbObj.warehouse_state = obj.warehouseState || null;
+  if ('stoppedAt' in obj) dbObj.stopped_at = obj.stoppedAt || null;
+  if ('restoredAt' in obj) dbObj.restored_at = obj.restoredAt || null;
+  if ('serviceAppointmentAt' in obj) dbObj.service_appointment_at = obj.serviceAppointmentAt || null;
+  if ('serviceTechnician' in obj) dbObj.service_technician = obj.serviceTechnician || null;
+  if ('lifecycleNote' in obj) dbObj.lifecycle_note = obj.lifecycleNote || null;
 
   if (obj.setCode || obj.set_code) dbObj.set_code = obj.setCode || obj.set_code;
-  if ('nppId' in obj || 'npp_id' in obj) dbObj.npp_id = obj.nppId ?? obj.npp_id ?? null;
+  if ('nppId' in obj || 'npp_id' in obj) dbObj.npp_id = (obj.nppId ?? obj.npp_id) || null;
   if ('nppName' in obj || 'npp_name' in obj) dbObj.npp_name = obj.nppName ?? obj.npp_name ?? '';
   if ('region' in obj) dbObj.region = obj.region ?? '';
   if ('province' in obj) dbObj.province = obj.province ?? '';

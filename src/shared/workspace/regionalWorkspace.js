@@ -35,7 +35,7 @@ export function scopeBrand(data, brand) {
   if (brand === 'ALL') return data;
   const npps = data.npps.filter(row => (row.brand || 'Nasun').trim().toLowerCase() === brand.toLowerCase());
   const owners = new Set(npps.map(row => row.id));
-  const systemSets = data.systemSets.filter(row => owners.has(row.nppId));
+  const systemSets = data.systemSets.filter(row => owners.has(row.nppId) || (!row.nppId && owners.has(row.withdrawnPointId)));
   const codes = new Set(systemSets.map(row => row.setCode).filter(Boolean));
   const scoped = { npps, systemSets };
   for (const category of ['dispenser', 'mixer', 'computer', 'printer']) {

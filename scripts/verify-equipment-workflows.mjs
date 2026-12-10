@@ -5,6 +5,9 @@ import { createClient } from '@supabase/supabase-js';
 
 export async function verifyEquipmentWorkflows(service, env) {
   if (new URL(env.RLS_TEST_URL).hostname !== 'kenznmtdfuexmfrtzypb.supabase.co') throw Error('ISOLATED_STAGING_REQUIRED');
+  const lifecycleProbe = await service.from('system_sets').select('ownership').limit(1);
+  if (lifecycleProbe.error?.code !== '42703') assert.ifError(lifecycleProbe.error);
+  const lifecycle = !lifecycleProbe.error;
   const prefix=`SYN-WORK-${randomUUID()}`;
   const distributorIds=[`${prefix}-A`,`${prefix}-B`,`${prefix}-SOUTH`];
   const setCodes=[];
@@ -26,7 +29,7 @@ export async function verifyEquipmentWorkflows(service, env) {
       const registered=await client.rpc('register_trusted_device_session',{p_device_id:`${prefix}-${role}`,p_device_label:'Synthetic workflow acceptance',p_timezone:'UTC'});
       assert.ifError(registered.error);
       const code=`${prefix}-${role}`;
-      const created=await service.from('system_sets').insert({set_code:code,npp_name:'Synthetic warehouse',region:'Miền Bắc',status:'TRONG_KHO'});
+      const created=await service.from('system_sets').insert({set_code:code,npp_name:'Synthetic warehouse',region:'Miền Bắc',status:'TRONG_KHO', ...(lifecycle ? { ownership: 'COMPANY' } : {})});
       assert.ifError(created.error);setCodes.push(code);
       const invoke=(workflow,payload,operationId=randomUUID())=>client.rpc('execute_equipment_workflow',{p_operation_id:operationId,p_workflow:workflow,p_payload:payload});
       const payload={setCode:code,nppId:distributorIds[0],installedDate:new Date().toISOString().slice(0,10),photos:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jr1cAAAAASUVORK5CYII=']};
@@ -48,10 +51,18 @@ export async function verifyEquipmentWorkflows(service, env) {
       if(role!=='admin') assert.ok((await invoke('TRANSFER',{setCode:code,newNppId:distributorIds[2]})).error,'Cross-region transfer must fail');
       assert.ifError((await invoke('TRANSFER',{setCode:code,newNppId:distributorIds[1]})).error);
       assert.ifError((await invoke('WITHDRAW',{setCode:code,reason:'Synthetic acceptance',technicianId:technician.data.id,warehouseRegion:'Miền Bắc'})).error);
-      const final=await service.from('system_sets').select('status,npp_id').eq('set_code',code).single();
-      assert.ifError(final.error);assert.equal(final.data.status,'DA_THU_HOI');assert.equal(final.data.npp_id,null);
-      const logs=await service.from('audit_logs').select('id',{count:'exact',head:true}).eq('set_code',code);
-      assert.ifError(logs.error);assert.equal(logs.count,4,'Replay must not duplicate audit entries');
+      const final=await service.from('system_sets').select(lifecycle ? 'status,npp_id,warehouse_state' : 'status,npp_id').eq('set_code',code).single();
+      assert.ifError(final.error);assert.equal(final.data.status, lifecycle ? 'TRONG_KHO' : 'DA_THU_HOI');
+      assert.equal(final.data.npp_id, null);
+      if (lifecycle) assert.equal(final.data.warehouse_state, 'WAITING_RECEIPT');
+      const logs=await service.from('audit_logs').select('id',{count:'exact',head:true}).eq('set_code',code).neq('type', 'VẬN HÀNH BỘ MÁY');
+      assert.ifError(logs.error);assert.equal(logs.count,4,'Replay must not duplicate workflow audit entries');
+      if (lifecycle) {
+        const lifecycleLogs = await service.from('audit_logs').select('id', { count: 'exact', head: true })
+          .eq('set_code', code).eq('type', 'VẬN HÀNH BỘ MÁY');
+        assert.ifError(lifecycleLogs.error);
+        assert.equal(lifecycleLogs.count, 2, 'Installation and withdrawal each record one lifecycle transition');
+      }
     }
     console.log('Synthetic equipment workflows verified: four operational roles, viewer denial, region boundary, replay and audit count.');
   } catch(error) { originalError=error;throw error; }

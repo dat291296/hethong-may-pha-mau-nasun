@@ -1913,6 +1913,16 @@ main.page-transition .nppmanagement-screen .npp-card-withdrawn { border-top-colo
 .regional-workspace-compact .filter-quick button { min-height:38px; padding:7px 10px; font-size:.82rem; }
 .coverage-inline { display:flex; align-items:center; gap:8px; white-space:nowrap; font-size:.82rem; color:var(--text-muted); }
 .coverage-inline .form-select { width:auto; min-width:145px; padding:8px 30px 8px 10px; min-height:38px; }
+.npp-top-filters { display:flex; gap:10px; align-items:center; }
+.point-type-badge { display:inline-block; margin-inline-end:8px; border:1px solid currentColor; border-radius:6px; padding:2px 8px; font-size:.76rem; font-weight:800; vertical-align:middle; }
+.point-type-npp { color:#0369a1; background:#e0f2fe; }
+.point-type-c2 { color:#5b21b6; background:#ede9fe; }
+.point-type-dealer { color:#92400e; background:#fef3c7; }
+.point-type-select { font-weight:800; border:1px solid currentColor; }
+@media(max-width:768px) {
+  .regional-primary:has(.npp-top-filters) { flex-wrap:wrap; }
+  .npp-top-filters { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .npp-coverage-summary { margin:-10px 0 0; font-size:.8rem; color:var(--text-muted); }
 .team-work .team-compact-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .team-work .team-compact-heading h2 { font-size:1.05rem; margin:0; }

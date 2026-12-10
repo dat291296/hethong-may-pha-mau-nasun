@@ -35,7 +35,7 @@ test('duplicate serials never infer device identity; historical immutable identi
  const health=build({tickets:[ticket('A'),ticket('B',{assetCode:'',serialNumber:'DUPLICATE'}),ticket('C',{assetCode:'RETIRED'})],events:[{category:'dispenser',old_device_id:'RETIRED',old_snapshot:{model:'A1',serial:'OLD'}}]});
  assert.equal(health.total,3);assert.equal(health.unlinked.length,1);assert.equal(health.equipment.length,2);
  assert.equal(health.failureRate,null);assert.equal(health.categories[0].share,100);
- assert.equal(health.states.find(s=>s.name==='Cần bảo trì / có phiếu mở').total,1);
+ assert.equal(health.states.find(s=>s.name==='Chưa xác nhận trạng thái').total,1);
 });
 test('repeat incidents require earlier confirmed completion on same device; date filters are strict',()=>{
  const tickets=[ticket('OLD',{date:'2026-09-01',completedAt:'2026-10-01T00:00:00Z',processingStatus:'Đã xử lý'}),ticket('NEW'),ticket('OTHER',{assetCode:'D2'}),ticket('INVALID',{date:'2026-02-30'}),ticket('MISSING',{date:''})];

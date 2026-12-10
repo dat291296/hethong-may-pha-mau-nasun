@@ -1,8 +1,9 @@
+import { machineLocation } from '../lib/machineLifecycle.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
 import { filterAssetSets, filterAssetDevices, indexRepairStatuses, naturalAssetOrder } from '../lib/assetFilters.js';
 import AssetInventoryTables from './AssetInventoryTables.jsx';
 import { userErrorMessage } from '../../../shared/security/userError.js';
-import { assignedSetsForNpp, assertAdditionalSetConfirmed } from '../lib/assemblyGuard.js';
+import { assignedSetsForNpp, assertInstallationPointAvailable } from '../lib/assemblyGuard.js';
 import { isUnknownSerial } from '../lib/deviceSerial.js';
 import { STABILIZER_NPP, normalizeStabilizerChoice } from '../lib/stabilizer.js';
 import { summarizeInventory, nextWarehouseId, inventoryLinkIssues } from '../lib/inventorySummary.js';
@@ -37,7 +38,7 @@ const EquipmentReplacementDialog = lazy(() => import('./EquipmentReplacementDial
 const MachineProfileDialog = lazy(() => import('./MachineProfileDialog.jsx'));
 const DeviceLookupDialog = lazy(() => import('./DeviceLookupDialog.jsx'));
 
-export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replacementEvents=[],replacementHistoryError='', initialProfile, onProfileRestored, globalSearch = '', initialFilter = 'ALL', repairTickets = [], auditLogs = [], onRequestRepair, onRequestMaintenance, onReload,
+export default function AssetManagement({ auditHistoryError = '', auditHistoryLoading = false, onSaveSlots, onReplaceEquipment,replacementEvents=[],replacementHistoryError='', initialProfile, onProfileRestored, globalSearch = '', initialFilter = 'ALL', repairTickets = [], auditLogs = [], onRequestRepair, onReload,
   openScannerOnMount = false, onScannerOpened,
   systemSets,
   catalog,
@@ -190,7 +191,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     return {
       isAssigned: true,
       setCode: displayEquipmentCode(assignedSet) || item.setCode || '—',
-      nppName: assignedSet?.nppName || 'Kho Tổng Trung Tâm'
+      nppName: assignedSet ? machineLocation(assignedSet, npps.find(point => point.id === assignedSet.nppId)) : 'Chưa xác nhận vị trí'
     };
   };
 
@@ -321,7 +322,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
   // Helper to get all photos for a system set (combines direct installation photos with NPP photos fallback)
   const getSetPhotos = (set) => {
     if (!set) return [];
-    const directPhotos = Array.isArray(set.installationPhotos) ? set.installationPhotos : 
+    const directPhotos = Array.isArray(set.installationPhotos) ? set.installationPhotos :
                          (Array.isArray(set.installation_photos) ? set.installation_photos : []);
     if (directPhotos.length > 0) return directPhotos;
     // Fallback: Check associated NPP's photos
@@ -462,7 +463,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     e.preventDefault();
     if(assemblingRef.current || assemblyDraft.existing)return;
     setAssemblyError('');
-    try {assertAdditionalSetConfirmed(systemSets,newSetData.nppId,newSetData.confirmAdditionalSet);} catch(error){setAssemblyError(userErrorMessage(error));return;}
+    try {assertInstallationPointAvailable(systemSets,newSetData.nppId);} catch(error){setAssemblyError(userErrorMessage(error));return;}
     if (!newSetData.dispenserId || !newSetData.mixerId || !newSetData.computerId || !newSetData.printerId) {
       alert('Vui lòng chọn đủ 4 thiết bị: 1 Máy Chiết + 1 Máy Lắc + 1 Máy Tính + 1 Máy In QL700!');
       return;
@@ -536,7 +537,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
     const machine = systemSets.find(item=>item.setCode === data.setCode);
     if (!can('asset:edit') || !canEditRegion(user,machine?.region)) { alert('Thiết bị chưa có khu vực hoặc thuộc miền khác cần quản trị viên xử lý.'); return; }
     setEditingDevice({ category, data });
-    const cleanType = category === 'computer' 
+    const cleanType = category === 'computer'
       ? (data.type === 'Case' ? 'Case' : 'All In One')
       : (data.type || '');
     setEditFormData({
@@ -750,9 +751,9 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
       <div className="pagination-bar">
         <div className="pagination-info">
           Hiển thị <strong>{startItem}–{endItem}</strong> trong tổng số <strong>{totalCount}</strong> mục
-          <select 
-            className="form-select" 
-            value={pageSize} 
+          <select
+            className="form-select"
+            value={pageSize}
             onChange={e => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
             style={{ marginLeft: '12px', padding: '2px 8px', fontSize: '0.8rem', width: 'auto', display: 'inline-block' }}
           >
@@ -763,20 +764,20 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
         </div>
 
         <div className="pagination-controls">
-          <button 
-            className="pagination-btn" 
+          <button
+            className="pagination-btn"
             disabled={visiblePage <= 1}
             onClick={() => setCurrentPage(Math.max(visiblePage - 1, 1))}
           >
             ‹ Trang Trước
           </button>
-          
+
           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--accent-cyan)', padding: '0 8px' }}>
             Trang {visiblePage} / {totalPages}
           </span>
 
-          <button 
-            className="pagination-btn" 
+          <button
+            className="pagination-btn"
             disabled={visiblePage >= totalPages}
             onClick={() => setCurrentPage(Math.min(visiblePage + 1, totalPages))}
           >
@@ -843,7 +844,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
       <div className="pull-refresh-indicator" aria-live="polite" style={{ height: `${Math.min(pullDistance, 72)}px`, opacity: refreshing || pullDistance > 12 ? 1 : 0 }}>
         <span className={refreshing ? 'is-refreshing' : ''}>{refreshing ? 'Đang làm mới…' : pullDistance >= 72 ? 'Thả để làm mới' : 'Kéo xuống để làm mới'}</span>
       </div>
-      
+
 
       {activeSubTab === 'comboSets' && <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã bộ, NPP, seri…" count={filteredSets.length} fields={[{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions([...systemSets.map(item=>item.province),...npps.map(item=>item.province)])},{key:'owner',label:'Kỹ thuật viên',value:ownerFilter,onChange:setOwnerFilter,options:uniqueOptions(systemSets.map(item=>item.technician))},{key:'model',label:'Máy chiết',value:modelFilter,onChange:setModelFilter,options:uniqueOptions(systemSets.map(item=>item.dispenserModel))},{key:'status',label:'Trạng thái bộ máy',value:statusFilter,onChange:setStatusFilter,options:[{value:'DA_LAP_DAT',label:'Đã lắp đặt'},{value:'TRONG_KHO',label:'Trong kho'},{value:'DA_THU_HOI',label:'Đã thu hồi'},{value:'BAO_THUONG_BAO_TRI',label:'Đang bảo trì'}]},{key:'from',label:'Ngày lắp đặt · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày lắp đặt · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} quick={[{value:'ALL',label:'Tất cả'},{value:'STOCK',label:'Trong kho'},{value:'PENDING',label:'Chờ sửa'},{value:'RETURN',label:'Chờ trả'},{value:'OVERDUE',label:'Quá hạn'}]} quickValue={quickFilter} onQuick={setQuickFilter} onReset={() => { setSearchTerm(''); setModelFilter('ALL'); setStatusFilter('ALL'); setQuickFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }}/>}
 
@@ -869,10 +870,10 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
 
         {/* 5 Stock Cards Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-          
+
           {/* 1. Máy Chiết Tồn Kho */}
-          <div 
-            className="glass-panel glass-panel-hover" 
+          <div
+            className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #ec4899', background: activeSubTab === 'dispensers' ? 'rgba(236,72,153,0.12)' : 'rgba(15,23,42,0.6)' }}
             onClick={() => { setActiveSubTab('dispensers'); setStatusFilter('ALL'); }}
           >
@@ -898,8 +899,8 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
           </div>
 
           {/* 2. Máy Lắc Tồn Kho */}
-          <div 
-            className="glass-panel glass-panel-hover" 
+          <div
+            className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #38bdf8', background: activeSubTab === 'mixers' ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.6)' }}
             onClick={() => { setActiveSubTab('mixers'); setStatusFilter('ALL'); }}
           >
@@ -925,8 +926,8 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
           </div>
 
           {/* 3. Máy Tính Tồn Kho */}
-          <div 
-            className="glass-panel glass-panel-hover" 
+          <div
+            className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #a855f7', background: activeSubTab === 'computers' ? 'rgba(168,85,247,0.12)' : 'rgba(15,23,42,0.6)' }}
             onClick={() => { setActiveSubTab('computers'); setStatusFilter('ALL'); }}
           >
@@ -952,8 +953,8 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
           </div>
 
           {/* 4. Máy In QL700 Tồn Kho */}
-          <div 
-            className="glass-panel glass-panel-hover" 
+          <div
+            className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #10b981', background: activeSubTab === 'printers' ? 'rgba(16,185,129,0.12)' : 'rgba(15,23,42,0.6)' }}
             onClick={() => { setActiveSubTab('printers'); setStatusFilter('ALL'); }}
           >
@@ -979,8 +980,8 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
           </div>
 
           {/* 5. Bộ Máy Sẵn Sàng (TRONG_KHO) */}
-          <div 
-            className="glass-panel glass-panel-hover" 
+          <div
+            className="glass-panel glass-panel-hover"
             style={{ padding: '14px', cursor: 'pointer', borderTop: '3px solid #f59e0b', background: activeSubTab === 'comboSets' ? 'rgba(245,158,11,0.12)' : 'rgba(15,23,42,0.6)' }}
             onClick={() => { setActiveSubTab('comboSets'); setStatusFilter('ALL'); }}
           >
@@ -999,13 +1000,13 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
 
         </div>
       </div>
-      
+
       {can('qr:scan') && <><div className="filter-scan-actions"><button className="btn btn-secondary" aria-expanded={showManualScan} onClick={()=>setShowManualScan(value=>!value)}>Nhập mã bộ máy</button></div>
       {showManualScan && <form className="machine-serial-form" onSubmit={event => { event.preventDefault(); openScannedCode(scanInput); }}><label>Mã bộ máy<input className="form-input" required maxLength={160} value={scanInput} onChange={event => { setScanInput(event.target.value); setScanError(''); }} placeholder="Nhập hoặc quét mã bộ máy" /></label><button type="button" className="btn btn-secondary" onClick={()=>{setScanError('');setScanTargetField('profile');setShowScanSerialModal(true);}}>Quét mã bộ máy</button><button type="submit" className="btn btn-primary">Mở hồ sơ</button></form>}</>}
       {/* Compact inventory navigation and actions */}
       <section className="glass-panel asset-inventory-toolbar" aria-label="Điều hướng và thao tác kho thiết bị">
         <nav className="asset-inventory-tabs" aria-label="Danh mục thiết bị">
-          <button 
+          <button
             type="button"
             className={`btn ${activeSubTab === 'comboSets' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
             aria-pressed={activeSubTab === 'comboSets'}
@@ -1016,7 +1017,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
             <span>Bộ máy ({stockBundleSummary.totalReadySets})</span>
           </button>
 
-          <button 
+          <button
             type="button"
             className={`btn ${activeSubTab === 'dispensers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
             aria-pressed={activeSubTab === 'dispensers'}
@@ -1027,7 +1028,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
             <span>Máy chiết ({dispensers.length})</span>
           </button>
 
-          <button 
+          <button
             type="button"
             className={`btn ${activeSubTab === 'mixers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
             aria-pressed={activeSubTab === 'mixers'}
@@ -1038,7 +1039,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
             <span>Máy lắc ({mixers.length})</span>
           </button>
 
-          <button 
+          <button
             type="button"
             className={`btn ${activeSubTab === 'computers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
             aria-pressed={activeSubTab === 'computers'}
@@ -1049,7 +1050,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
             <span>Máy tính ({computers.length})</span>
           </button>
 
-          <button 
+          <button
             type="button"
             className={`btn ${activeSubTab === 'printers' ? 'btn-primary' : 'btn-secondary'} btn-sm asset-inventory-tab`}
             aria-pressed={activeSubTab === 'printers'}
@@ -1087,7 +1088,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
         </div>
       </section>
 
-      <AssetInventoryTables onResetFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setModelFilter('ALL'); setQuickFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} activeSubTab={activeSubTab} computers={computers} dispensers={dispensers} filteredSets={filteredSets} getAssignedInfo={getAssignedInfo} getPaginatedList={getPaginatedList} getSetPhotos={getSetPhotos} handleDeleteDevice={handleDeleteDevice} handleDeleteSet={handleDeleteSet} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} incompleteSystemSets={incompleteSystemSets} looseInventoryGroups={looseInventoryGroups} mixers={mixers} printers={printers} renderDeviceFilterBar={renderDeviceFilterBar} renderIssuedSerial={renderIssuedSerial} renderPaginationBar={renderPaginationBar} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} sortedComputers={sortedComputers} sortedDispensers={sortedDispensers} sortedMixers={sortedMixers} sortedPrinters={sortedPrinters} stockBundleSummary={stockBundleSummary} stockSets={stockSets} hasNextPage={hasNextPage} loadNextPage={loadNextPage} onRequestRepair={onRequestRepair} canCreateRepair={can('repair:create')} />
+      <AssetInventoryTables onResetFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setModelFilter('ALL'); setQuickFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} activeSubTab={activeSubTab} computers={computers} dispensers={dispensers} filteredSets={filteredSets} points={npps} getAssignedInfo={getAssignedInfo} getPaginatedList={getPaginatedList} getSetPhotos={getSetPhotos} handleDeleteDevice={handleDeleteDevice} handleDeleteSet={handleDeleteSet} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} incompleteSystemSets={incompleteSystemSets} looseInventoryGroups={looseInventoryGroups} mixers={mixers} printers={printers} renderDeviceFilterBar={renderDeviceFilterBar} renderIssuedSerial={renderIssuedSerial} renderPaginationBar={renderPaginationBar} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} sortedComputers={sortedComputers} sortedDispensers={sortedDispensers} sortedMixers={sortedMixers} sortedPrinters={sortedPrinters} stockBundleSummary={stockBundleSummary} stockSets={stockSets} hasNextPage={hasNextPage} loadNextPage={loadNextPage} onRequestRepair={onRequestRepair} canCreateRepair={can('repair:create')} />
 
       <Suspense fallback={null}>
         {showAddDeviceModal && <StockDeviceDialog addDeviceCategory={addDeviceCategory} addFormData={addFormData} closeStockEditor={closeStockEditor} handleAddDeviceSubmit={handleAddDeviceSubmit} isSavingDevice={isSavingDevice} modelOptions={modelOptions} setAddFormData={setAddFormData} setScanTargetField={setScanTargetField} setShowScanSerialModal={setShowScanSerialModal} showAddDeviceModal={showAddDeviceModal} stockDraft={stockDraft} />}
@@ -1095,7 +1096,7 @@ export default function AssetManagement({ onSaveSlots, onReplaceEquipment,replac
         {showAssembleModal && <AssemblyDialog assembling={assembling} assemblyDraft={assemblyDraft} assemblyError={assemblyError} closeAssembly={closeAssembly} computers={computers} dispensers={dispensers} existingNppSets={existingNppSets} handleAssembleSubmit={handleAssembleSubmit} handleOpenAddDevice={handleOpenAddDevice} handleRemoveNewSetPhoto={handleRemoveNewSetPhoto} handleUploadNewSetPhotos={handleUploadNewSetPhotos} isMissingSerial={isMissingSerial} mixers={mixers} naturalSortCode={naturalAssetOrder} newSetData={newSetData} nppSearchTerm={nppSearchTerm} npps={npps} printers={printers} qcUsers={qcUsers} setNewSetData={setNewSetData} setNppSearchTerm={setNppSearchTerm} setSelectedPhotoViewer={setSelectedPhotoViewer} setShowAssembleModal={setShowAssembleModal} showAssembleModal={showAssembleModal} />}
         {editingSet && <SystemSetEditDialog closeSetEditor={closeSetEditor} editNppSearchTerm={editNppSearchTerm} editSetFormData={editSetFormData} editingSet={editingSet} handleEditSetSubmit={handleEditSetSubmit} handleRemoveEditSetPhoto={handleRemoveEditSetPhoto} handleUploadEditSetPhotos={handleUploadEditSetPhotos} isSavingDevice={isSavingDevice} npps={npps} qcUsers={qcUsers} selectedSetDetails={selectedSetDetails} setDraft={setDraft} setEditNppSearchTerm={setEditNppSearchTerm} setEditSetFormData={setEditSetFormData} setSaving={setSaving} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
         {selectedPhotoViewer && <AssetPhotoLightbox selectedPhotoViewer={selectedPhotoViewer} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
-        {selectedSetDetails && !editingDevice && !editingSet && !replacement && <MachineProfileDialog onSaveSlots={onSaveSlots} can={can} computers={computers} dispensers={dispensers} editingDevice={editingDevice} editingSet={editingSet} getSetPhotos={getSetPhotos} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} machineProfile={machineProfile} mixers={mixers} onReplaceEquipment={onReplaceEquipment} onRequestMaintenance={onRequestMaintenance} onRequestRepair={onRequestRepair} printers={printers} profileTab={profileTab} replacementEvents={replacementEvents} replacementHistoryError={replacementHistoryError} selectedSetDetails={selectedSetDetails} setProfileTab={setProfileTab} setReplacement={setReplacement} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} systemSets={systemSets} user={user} />}
+        {selectedSetDetails && !editingDevice && !editingSet && !replacement && <MachineProfileDialog auditLogs={auditLogs} points={npps} auditHistoryError={auditHistoryError} auditHistoryLoading={auditHistoryLoading} onSaveSlots={onSaveSlots} can={can} computers={computers} dispensers={dispensers} editingDevice={editingDevice} editingSet={editingSet} getSetPhotos={getSetPhotos} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} machineProfile={machineProfile} mixers={mixers} onReplaceEquipment={onReplaceEquipment} printers={printers} profileTab={profileTab} replacementEvents={replacementEvents} replacementHistoryError={replacementHistoryError} selectedSetDetails={selectedSetDetails} setProfileTab={setProfileTab} setReplacement={setReplacement} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} systemSets={systemSets} user={user} />}
         {replacement && <EquipmentReplacementDialog
           machine={replacement.machine} slot={replacement.slot}
           devices={fullCatalog[replacement.slot.table]} onSave={onReplaceEquipment}

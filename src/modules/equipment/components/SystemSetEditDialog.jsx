@@ -1,3 +1,4 @@
+import { warehouseLabel, WAREHOUSE_REGIONS } from '../lib/machineLifecycle.js';
 import { displaySetCode } from '../lib/equipmentCodes.js';
 import { matchesSearch } from '../../../shared/workspace/workspaceFilters.js';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
@@ -63,9 +64,9 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
                             setEditSetFormData({
                               ...editSetFormData,
                               nppId: '',
-                              nppName: 'Kho Tổng Trung Tâm',
-                              region: 'Kho Tổng',
-                              province: 'Kho Tổng',
+                              nppName: '',
+                              region: '',
+                              province: '',
                               salesperson: ''
                             });
                           } else {
@@ -81,9 +82,10 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
                           }
                         }}
                       >
-                        <option value="">-- Kho Trung Tâm (Chưa gán NPP) --</option>
+                        <option value="">Chưa gán điểm lắp</option>
                         {npps
                           .filter(npp => {
+                            if (npp.pointType === 'DEALER') return false;
                             if (!editNppSearchTerm.trim()) return true;
                             return matchesSearch(editNppSearchTerm,[npp.name,npp.code,npp.id,npp.province,npp.salesperson,npp.phone]);
                           })
@@ -93,6 +95,13 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
                             </option>
                           ))}
                       </select>
+                      {editingSet.status === 'TRONG_KHO' && !editingSet.warehouseState && !editSetFormData.nppId && <label className="form-group">Kho lưu bộ máy
+                        <select className="form-select" value={WAREHOUSE_REGIONS.includes(editSetFormData.region) ? editSetFormData.region : ''}
+                          onChange={event => setEditSetFormData({ ...editSetFormData, region: event.target.value, nppName: warehouseLabel(event.target.value) })}>
+                          <option value="">Chưa xác nhận kho miền</option>
+                          {WAREHOUSE_REGIONS.map(region => <option key={region} value={region}>{warehouseLabel(region)}</option>)}
+                        </select>
+                      </label>}
                     </div>
                     <div className="form-group">
                       <label className="form-label">⚡ Trạng Thái Bộ Máy</label>

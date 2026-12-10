@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { canInstallFromWarehouse, downtimeLabel, machineLocation, summarizeInstalledFleet } from '../src/modules/equipment/lib/machineLifecycle.js';
+
+test('warehouse location follows the machine region even if an old point is still linked', () => {
+  for (const region of ['Bắc', 'Trung', 'Nam']) {
+    assert.equal(machineLocation({ status: 'TRONG_KHO', region: `Miền ${region}` }, { region: 'Miền Nam' }), `Kho miền ${region}`);
+  }
+  assert.equal(machineLocation({ status: 'DA_THU_HOI', region: 'Miền Bắc' }), 'Chưa xác nhận kho nhận');
+});
+
+test('post-withdrawal sets need a completed warehouse inspection and all linked devices', () => {
+  const machine = { status: 'TRONG_KHO', ownership: 'COMPANY', dispenserId: 'D1', mixerId: 'M1', computerId: 'C1', printerId: 'P1' };
+  for (const warehouseState of ['WAITING_RECEIPT', 'WAITING_SERVICE', 'SERVICING', 'REJECTED']) {
+    assert.equal(canInstallFromWarehouse({ ...machine, warehouseState }), false);
+  }
+  assert.equal(canInstallFromWarehouse({ ...machine, warehouseState: 'READY', printerId: null }), false);
+  assert.equal(canInstallFromWarehouse({ ...machine, warehouseState: 'READY' }), true);
+  assert.equal(canInstallFromWarehouse({ ...machine, ownership: 'CUSTOMER' }), false);
+  assert.equal(canInstallFromWarehouse({ ...machine, status: 'DA_THU_HOI' }), false);
+});
+
+test('fleet counts actual installation points without attributing C2 sets twice', () => {
+  const points = [
+    { id: 'PARENT', region: 'Miền Bắc' },
+    { id: 'C2-1', pointType: 'C2', parentNppId: 'PARENT', region: 'Miền Trung' },
+    { id: 'C2-2', pointType: 'C2', parentNppId: 'PARENT', region: 'Miền Bắc' },
+    { id: 'OTHER', region: 'Miền Nam' },
+  ];
+  const sets = [
+    { status: 'DA_LAP_DAT', nppId: 'C2-1', operatingState: 'RUNNING' },
+    { status: 'DA_LAP_DAT', nppId: 'C2-2', operatingState: 'STOPPED' },
+    { status: 'DA_LAP_DAT', nppId: 'OTHER', operatingState: 'EXTERNAL_REPAIR' },
+    { status: 'DA_THU_HOI', nppId: 'PARENT' },
+    { status: 'TRONG_KHO', operatingState: 'RUNNING' },
+  ];
+  const result = summarizeInstalledFleet(sets, points, 'PARENT');
+  assert.equal(result.installed.length, 2);
+  assert.equal(result.NPP, 0);
+  assert.equal(result.C2, 2);
+  assert.equal(result.active, 1);
+  assert.equal(result.STOPPED, 1);
+  assert.equal(summarizeInstalledFleet(sets, points).active, 1);
+});
+
+test('downtime freezes at the recorded restoration and stays unknown if start is missing', () => {
+  assert.equal(downtimeLabel({}), 'Chưa xác định');
+  const stoppedAt = '2026-12-09T01:00:00Z';
+  assert.equal(downtimeLabel({ stoppedAt }, Date.parse('2026-12-09T03:05:00Z')), '2 giờ 5 phút');
+  assert.equal(downtimeLabel({ stoppedAt, restoredAt: '2026-12-09T02:00:00Z' }, Date.parse('2026-12-10T02:00:00Z')), '1 giờ 0 phút');
+});

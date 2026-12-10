@@ -42,7 +42,10 @@ export async function verifyFieldCommands(service,env){
   const foreign=await invoke('technician',{kind:'REPAIR_CREATE',entityId:`${prefix}-FOREIGN`,payload:{id:`${prefix}-FOREIGN`,ticket_code:`${prefix}-FOREIGN`,date:day,npp_id:nppIds[2]}});assert.ok(foreign.error);
   const injected=await invoke('technician',{kind:'REPAIR_EDIT',entityId:id,expected:winner.data.version,payload:{id,created_by:clients.admin.owner}});assert.ok(injected.error);
   phase='MAINTENANCE';
-  checked(await service.from('system_sets').insert({set_code:code,npp_name:'Synthetic field warehouse',region:'Miền Bắc',status:'TRONG_KHO',dispenser_model:'Synthetic dispenser',dispenser_serial:'SYN-FIELD-DISP'}),'MACHINE');machineCreated=true;
+  const lifecycleProbe = await service.from('system_sets').select('ownership').limit(1);
+  if (lifecycleProbe.error?.code !== '42703') checked(lifecycleProbe, 'LIFECYCLE_SCHEMA');
+  const lifecycle = !lifecycleProbe.error;
+  checked(await service.from('system_sets').insert({set_code:code,npp_name:'Synthetic field warehouse',region:'Miền Bắc',status:'TRONG_KHO',...(lifecycle ? { ownership: 'COMPANY' } : {}),dispenser_model:'Synthetic dispenser',dispenser_serial:'SYN-FIELD-DISP'}),'MACHINE');machineCreated=true;
   const revision=async()=>checked(await service.from('system_sets').select('updated_at').eq('set_code',code).single(),'MACHINE_REVISION').updated_at;
   const expected=await revision();
   const checklist={version:1,model:'Synthetic dispenser',serial:'SYN-FIELD-DISP',steps:[{id:'1',label:'Synthetic inspection',result:'ISSUE'}]};

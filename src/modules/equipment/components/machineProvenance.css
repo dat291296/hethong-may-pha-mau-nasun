@@ -1,0 +1,17 @@
+.machine-provenance { padding-block: 16px; overflow-wrap: anywhere; }
+.provenance-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-bottom: 24px; }
+.provenance-summary > div { border-left: 2px solid var(--accent-cyan); padding-left: 12px; display: grid; gap: 6px; }
+.provenance-summary small, .provenance-timeline time, .provenance-device small { color: var(--text-muted); }
+.provenance-picker { display: grid; gap: 8px; max-width: 360px; margin-block: 18px; }
+.provenance-device { padding: 16px; border: 1px solid var(--border-color); border-radius: 10px; display: grid; gap: 6px; background: var(--bg-card); }
+.provenance-warning, .provenance-empty { padding: 14px; margin-block: 16px; border-left: 3px solid var(--accent-amber); background: var(--bg-card); color: var(--text-main); }
+.provenance-timeline { list-style: none; padding: 0 0 0 8px; margin-block: 24px; }
+.provenance-timeline li { position: relative; border-left: 1px solid var(--border-color); padding: 0 0 28px 24px; }
+.provenance-timeline li:last-child { border-color: transparent; }
+.provenance-timeline li::before { content: ''; position: absolute; left: -5px; top: 6px; width: 9px; height: 9px; background: var(--accent-cyan); border-radius: 50%; }
+.provenance-timeline h4 { margin: 6px 0; font-size: 1rem; }
+.provenance-timeline p { margin: 6px 0; white-space: pre-wrap; }
+.provenance-timeline small { color: var(--accent-blue); }
+.machine-profile-modal .workspace-tabs { flex-wrap: wrap; }
+.machine-provenance :is(button,select):focus-visible { outline: 3px solid var(--accent-cyan); outline-offset: 3px; }
+@media(max-width:700px) { .provenance-summary { grid-template-columns: 1fr; gap: 14px; } .machine-profile-modal .workspace-tabs { display: flex; } }
