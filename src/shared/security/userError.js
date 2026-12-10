@@ -36,10 +36,12 @@ const LIFECYCLE_ERRORS = {
   C2_REQUIRES_PARENT_NPP: 'Chọn một NPP chủ quản hợp lệ cho C2.',
   WITHDRAW_REQUIRES_COMPANY_OWNERSHIP: 'Chỉ bộ máy xác nhận thuộc công ty mới được thu hồi vào kho.',
   MACHINE_NOT_READY_FOR_INSTALLATION: 'Bộ máy chưa đạt kiểm tra hoặc thiếu liên kết thiết bị.',
+  DEVICE_WAREHOUSE_REQUIRES_LOOSE_STOCK: 'Thiết bị đã liên kết với bộ máy. Tải lại danh sách để xem vị trí hiện tại.',
   INVALID_WAREHOUSE_TRANSITION: 'Bước xử lý kho chưa hợp lệ. Tải lại hồ sơ để đối chiếu trạng thái.',
   SERVICE_APPOINTMENT_NOTE_REQUIRED: 'Nhập lý do khi đặt hoặc đổi lịch hẹn.',
 };
 export function userErrorMessage(error, fallback = 'Chưa thực hiện được thao tác. Nội dung đang nhập được giữ; kiểm tra lại và thử lại.') {
+  if (error?.code === '42501' && error.message === 'DEVICE_WAREHOUSE_ADMIN_REQUIRED') return 'Chỉ quản trị viên được đổi kho của thiết bị rời.';
   if (error?.code === '42501' && error.message === 'FORBIDDEN_WAREHOUSE_REGION') return 'Chỉ quản trị viên được chọn kho nhận khác miền của bộ máy.';
   if (error?.code === '23514' && Object.hasOwn(LIFECYCLE_ERRORS, error.message)) return LIFECYCLE_ERRORS[error.message];
   if (error?.code === '23505' && error.message?.includes('system_sets_one_current_per_point_uidx')) {

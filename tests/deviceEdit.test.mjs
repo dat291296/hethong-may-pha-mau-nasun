@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareDeviceEdit, saveDeviceEdit, findAssignedDevice, requireUniqueDeviceSerial } from '../src/modules/equipment/lib/deviceEdit.js';
+import { canSetDeviceWarehouse, deviceWarehouseChange, prepareDeviceEdit, saveDeviceEdit, findAssignedDevice, requireUniqueDeviceSerial } from '../src/modules/equipment/lib/deviceEdit.js';
 import { verifyDeviceEdit } from '../scripts/verify-device-edit.mjs';
 
 test('serial conflicts identify the other device and its distributor without rejecting the original device', () => {
@@ -84,4 +84,30 @@ test('unknown serials remain NULL and known serials still require uniqueness', (
     assert.equal(prepareDeviceEdit(category, { serial: '' }, { id: 'D1', serial: 'OLD' }).serial, null);
     assert.equal(prepareDeviceEdit(category, { serial: null }, { id: 'D2' }).serial, null);
   }
+});
+
+test('stock warehouse updates are restricted to loose inventory with a valid destination', () => {
+  const admin = { role: 'admin' };
+  const device = { id: 'D1', region: 'Miền Nam' };
+  assert.equal(canSetDeviceWarehouse(admin, device, 'dispenser', [{ mixerId: 'D1' }]), true);
+  assert.equal(canSetDeviceWarehouse(admin, device, 'dispenser', [{ dispenserId: 'D1' }]), false);
+  assert.equal(canSetDeviceWarehouse({ role: 'technician' }, device, 'dispenser', []), false);
+  assert.equal(deviceWarehouseChange({ region: 'Miền Bắc' }, device), 'Miền Bắc');
+  assert.equal(deviceWarehouseChange({ region: 'Miền Nam' }, device), undefined);
+  assert.equal(deviceWarehouseChange({ region: 'Miền Bắc', setCode: 'S1' }, device), undefined);
+  assert.throws(() => deviceWarehouseChange({ region: 'Toàn Quốc' }, device), /Chọn kho/);
+});
+
+test('warehouse updates use the atomic editor and require a receipt for the selected location', async () => {
+  const revision = '2026-12-10T08:00:00.000Z';
+  const makeQuery = region => task => task({
+    rpc: async (name, payload) => {
+      assert.equal(name, 'edit_loose_device_warehouse');
+      assert.equal(payload.p_warehouse_region, 'Miền Trung');
+      assert.equal(payload.p_expected_updated_at, revision);
+      return { data: [{ id: 'D1', updated_at: revision, warehouse_region: region }], error: null };
+    },
+  });
+  await saveDeviceEdit(makeQuery('Miền Trung'), 'dispensers', 'D1', {}, revision, undefined, 'Miền Trung');
+  await assert.rejects(saveDeviceEdit(makeQuery('Miền Nam'), 'dispensers', 'D1', {}, revision, undefined, 'Miền Trung'), /chưa xác nhận đúng/);
 });

@@ -1,11 +1,11 @@
-import { machineLocation } from '../lib/machineLifecycle.js';
+import { machineLocation, WAREHOUSE_REGIONS, warehouseLabel } from '../lib/machineLifecycle.js';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
 import React from 'react';
 import { displayEquipmentCode, hasEditableDeviceCode } from '../lib/equipmentCodes.js';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
 import { Camera } from 'lucide-react';
 
-export default function DeviceEditDialog({ closeDeviceEditor, deviceDraft, editFormData, editingDevice, handleEditSubmit, isSavingDevice, modelOptions, selectedSetDetails, setEditFormData, setScanTargetField, setShowScanSerialModal, systemSets }) {
+export default function DeviceEditDialog({ canSetWarehouse, closeDeviceEditor, deviceDraft, editFormData, editingDevice, handleEditSubmit, isSavingDevice, modelOptions, selectedSetDetails, setEditFormData, setScanTargetField, setShowScanSerialModal, systemSets }) {
   return (<>{/* EDIT DEVICE MODAL */}
       {editingDevice && (
         <SafePortal>
@@ -19,6 +19,14 @@ export default function DeviceEditDialog({ closeDeviceEditor, deviceDraft, editF
               </div>
               <form onSubmit={handleEditSubmit}>
                 <div className="modal-body" ref={el => { if (el) el.scrollTop = 0; }}><DraftNotice draft={deviceDraft} />
+
+                  {canSetWarehouse && !editFormData.isAssigned && !editFormData.setCode && <label className="form-group">
+                    Kho hiện tại
+                    <select className="form-select" value={editFormData.region || ''} onChange={event => setEditFormData(previous => ({ ...previous, region: event.target.value }))}>
+                      <option value="" disabled>Kho chưa rõ miền</option>
+                      {WAREHOUSE_REGIONS.map(region => <option key={region} value={region}>{warehouseLabel(region)}</option>)}
+                    </select>
+                  </label>}
 
                   {/* ROW 1: SERIAL NUMBER & MODEL - TOP OF FORM */}
                   <div className="responsive-form-grid">
