@@ -121,7 +121,7 @@ export function useNpps() {
           : 'NPP đang có thay đổi chờ đồng bộ nhưng chưa có bản lưu trên thiết bị. Không tải đè dữ liệu; kiểm tra hàng chờ đồng bộ.');
         return false;
       }
-      const columns = 'id,npp_code,qr_token,updated_at,name,phone,contact_person,salesperson,brand,region,province,address,location_coordinates,google_maps_url,status,created_at';
+      const columns = 'id,npp_code,qr_token,updated_at,name,phone,contact_person,salesperson,brand,region,province,address,location_coordinates,google_maps_url,status,created_at,point_type,parent_npp_id';
       const { data, error: fetchError } = await fetchAllRows(
         sb => sb.from('distributors').select(columns).order('created_at', { ascending: false }).order('id'),
         safeQuery, 'fetchNpps', { key: 'id' }
@@ -199,6 +199,8 @@ export function useNpps() {
 
   const editNpp = useCallback(async (id, updates) => {
     const mappedUpdates = {};
+    if ('pointType' in updates) mappedUpdates.point_type = updates.pointType;
+    if ('parentNppId' in updates) mappedUpdates.parent_npp_id = updates.parentNppId || null;
     if ('code' in updates) mappedUpdates.npp_code = updates.code || null;
     if ('name' in updates) mappedUpdates.name = updates.name;
     if ('phone' in updates) mappedUpdates.phone = updates.phone;
@@ -312,6 +314,8 @@ export function useNpps() {
 function mapDbToNpp(row) {
   return {
     id:                   row.id,
+    pointType:            row.point_type || 'NPP',
+    parentNppId:          row.parent_npp_id || null,
     code:                 row.npp_code || row.id,
     storedCode:           row.npp_code || null,
     qrToken:              row.qr_token || null,
@@ -336,6 +340,7 @@ function mapNppToDb(npp) {
   return {
     npp_code:             npp.code || null,
     name:                 npp.name,
+    ...(npp.pointType ? { point_type: npp.pointType, parent_npp_id: npp.pointType === 'C2' ? npp.parentNppId : null } : {}),
     phone:                npp.phone,
     contact_person:       npp.contactPerson || '',
     salesperson:          npp.salesperson || '',

@@ -50,6 +50,7 @@ function persistAuditLogs(logs) {
 export function useAuditLogs({ enabled = true } = {}) {
   const [auditLogs, setAuditLogs] = useState(getInitialAuditLogs);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [cacheHydrated, setCacheHydrated] = useState(false);
 
   // Hydrate cache from IndexedDB on mount if localStorage is empty
@@ -81,12 +82,14 @@ export function useAuditLogs({ enabled = true } = {}) {
     if (requestOwner !== getOfflineOwner()) return false;
     let cacheSaved = false;
     if (error) {
+      setLoadError('Chưa tải được nhật ký. Lịch sử hiển thị có thể chưa đầy đủ.');
       const cached = await getCachedOfflineData('audit_logs', null);
       if (cached && cached.length > 0) {
         const cleaned = sanitizeAndRenumberAuditLogs(cached);
         setAuditLogs(cleaned);
       }
     } else if (Array.isArray(data)) {
+      setLoadError('');
       const mapped = data.map(mapDbToAudit);
       const cleaned = sanitizeAndRenumberAuditLogs(mapped);
       setAuditLogs(cleaned);
@@ -140,6 +143,7 @@ export function useAuditLogs({ enabled = true } = {}) {
     auditLogs,
     setAuditLogs,
     loading,
+    loadError,
     addAuditLog,
     editAuditLog,
     deleteAuditLog,
@@ -152,7 +156,7 @@ function mapDbToAudit(row) {
   return {
     id:          row.id,
     type:        row.type,
-    timestamp:   row.timestamp ? new Date(row.timestamp).toISOString().replace('T', ' ').substring(0, 16) : '',
+    timestamp:   row.timestamp ? new Date(row.timestamp).toISOString() : '',
     setCode:    row.set_code,
     nppId:      row.npp_id,
     nppName:    row.npp_name,

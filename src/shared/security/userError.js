@@ -1,4 +1,6 @@
 const MESSAGES = Object.freeze({
+  NWT01: 'Chọn tài khoản kỹ thuật viên thực hiện thu hồi.',
+  NWT02: 'Tài khoản kỹ thuật viên không còn hoạt động hoặc không thuộc miền nguồn. Tải lại danh sách rồi chọn lại.',
   'REPAIR_CACHE_WRITE_FAILED':'Thao tác đã được tiếp nhận nhưng chưa lưu được bản xem offline. Giữ bản nháp, không tạo lại phiếu; kiểm tra dung lượng thiết bị rồi thử tải lại.',
   'OFFLINE_DOCUMENT_FULL':'Hàng chờ đã đạt giới hạn dung lượng hoặc số thao tác. Giữ nháp đang mở; đồng bộ hoặc đối chiếu các mục cũ trước khi lưu thêm.',
   'FIELD_PENDING_EDIT':'Phiếu hoặc bộ máy này còn thay đổi đang chờ xác nhận. Đồng bộ và đối chiếu trước khi sửa tiếp.',
@@ -27,7 +29,22 @@ const MESSAGES = Object.freeze({
   'QUERY_TIMEOUT': 'Chưa xác định được kết quả yêu cầu. Kiểm tra hàng chờ và dữ liệu đã lưu trước khi tạo lại.',
   'PGRST202': 'Hệ thống chưa sẵn sàng cho thao tác này. Liên hệ quản trị viên.',
 });
+const LIFECYCLE_ERRORS = {
+  INVALID_WITHDRAWAL_WAREHOUSE: 'Chọn kho miền Bắc, Trung hoặc Nam nhận bộ máy.',
+  POINT_HAS_CHILD_C2: 'Điểm này còn C2 trực thuộc. Cập nhật NPP chủ quản của các C2 trước.',
+  DEALER_HAS_CURRENT_MACHINE: 'Đại lý bán lẻ chưa được gắn bộ máy. Chuyển hoặc thu hồi bộ hiện tại trước khi đổi loại điểm.',
+  C2_REQUIRES_PARENT_NPP: 'Chọn một NPP chủ quản hợp lệ cho C2.',
+  WITHDRAW_REQUIRES_COMPANY_OWNERSHIP: 'Chỉ bộ máy xác nhận thuộc công ty mới được thu hồi vào kho.',
+  MACHINE_NOT_READY_FOR_INSTALLATION: 'Bộ máy chưa đạt kiểm tra hoặc thiếu liên kết thiết bị.',
+  INVALID_WAREHOUSE_TRANSITION: 'Bước xử lý kho chưa hợp lệ. Tải lại hồ sơ để đối chiếu trạng thái.',
+  SERVICE_APPOINTMENT_NOTE_REQUIRED: 'Nhập lý do khi đặt hoặc đổi lịch hẹn.',
+};
 export function userErrorMessage(error, fallback = 'Chưa thực hiện được thao tác. Nội dung đang nhập được giữ; kiểm tra lại và thử lại.') {
+  if (error?.code === '42501' && error.message === 'FORBIDDEN_WAREHOUSE_REGION') return 'Chỉ quản trị viên được chọn kho nhận khác miền của bộ máy.';
+  if (error?.code === '23514' && Object.hasOwn(LIFECYCLE_ERRORS, error.message)) return LIFECYCLE_ERRORS[error.message];
+  if (error?.code === '23505' && error.message?.includes('system_sets_one_current_per_point_uidx')) {
+    return 'Điểm lắp đã có bộ máy. Tải lại danh sách và chọn điểm còn trống.';
+  }
   if (MESSAGES[error?.code]) return MESSAGES[error.code];
   // Provider errors can contain SQL, identifiers and submitted values.
   if (error?.code || error?.details || error?.hint || error?.status) return fallback;

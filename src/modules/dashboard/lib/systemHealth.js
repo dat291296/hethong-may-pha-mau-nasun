@@ -1,7 +1,16 @@
 import {searchText} from '../../fieldwork/lib/teamWorkspace.js';
 import {isUnknownSerial} from '../../equipment/lib/deviceSerial.js';
-export function repairCategory(value){const text=searchText(value);if(/may chiet|dispenser/.test(text))return 'dispenser';if(/may lac|mixer|shaker/.test(text))return 'mixer';if(/may in|printer|ql700/.test(text))return 'printer';if(/may tinh|^aio$|^case$|computer/.test(text))return 'computer';return 'other';}
+export function repairCategory(value){const text=searchText(value);if(/may chiet|dispenser/.test(text))return 'dispenser';if(/may lac|mixer|shaker/.test(text))return 'mixer';if(/may in|printer|ql700/.test(text))return 'printer';if(/may tinh|^aio$|^case$|^man hinh$|computer/.test(text))return 'computer';return 'other';}
 const labels={computer:'Máy tính',dispenser:'Máy chiết',mixer:'Máy lắc',printer:'Máy in',other:'Khác / chưa rõ'};
+export function countIncidentsByEquipment(tickets) {
+ const counts = new Map(Object.keys(labels).map(key => [key, 0]));
+ for (const ticket of tickets) {
+  const key = repairCategory(ticket.productCategory);
+  counts.set(key, counts.get(key) + 1);
+ }
+ return [...counts].filter(([key, count]) => key !== 'other' || count > 0)
+  .map(([key, count]) => ({ label: labels[key], count }));
+}
 const dateKey=value=>{const key=String(value||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return '';const parsed=new Date(key+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===key?key:'';};
 export function buildSystemHealth({machines=[],devices={},tickets=[],events=[],npps=[],from='',to='',category='ALL',nppId='ALL'}){
  const catalog=new Map();
@@ -27,26 +36,44 @@ export function buildSystemHealth({machines=[],devices={},tickets=[],events=[],n
    if(prior>=0){const gap=incident-completed[prior].time;if(gap<=30*86400000)repeat30++;if(gap<=90*86400000)repeat90++;}
   }
  }
- const openTickets=scoped.filter(ticket=>ticket.processingStatus!=='Đã xử lý');
- const affectedKeys=new Set(openTickets.map(identity).filter(Boolean));
  const visibleMachines=machines.filter(machine=>nppId==='ALL'||machine.nppId===nppId);
- const states=new Map([['Đang vận hành theo hồ sơ',0],['Cần bảo trì / có phiếu mở',0],['Trong kho / đã thu hồi',0],['Chưa đủ dữ liệu trạng thái',0]]);
- for(const machine of visibleMachines){let name='Chưa đủ dữ liệu trạng thái';if(['TRONG_KHO','DA_THU_HOI'].includes(machine.status))name='Trong kho / đã thu hồi';else if(['DA_LAP_DAT','BAO_THUONG_BAO_TRI'].includes(machine.status)){const unresolved=['computer','dispenser','mixer','printer'].some(kind=>affectedKeys.has(kind+':'+machine[kind+'Id']));name=machine.status==='BAO_THUONG_BAO_TRI'||unresolved?'Cần bảo trì / có phiếu mở':'Đang vận hành theo hồ sơ';}states.set(name,states.get(name)+1);}
+ const states=new Map([['Đang hoạt động',0],['Ngừng / sửa ngoài điểm',0],['Trong kho / đã thu hồi',0],['Chưa xác nhận trạng thái',0]]);
+ for(const machine of visibleMachines){
+  let name='Chưa xác nhận trạng thái';
+  if(['TRONG_KHO','DA_THU_HOI'].includes(machine.status))name='Trong kho / đã thu hồi';
+  else if(['DA_LAP_DAT','BAO_THUONG_BAO_TRI'].includes(machine.status)){
+   if(['STOPPED','EXTERNAL_REPAIR'].includes(machine.operatingState))name='Ngừng / sửa ngoài điểm';
+   else if(['RUNNING','DEGRADED'].includes(machine.operatingState))name='Đang hoạt động';
+  }
+  states.set(name,states.get(name)+1);
+ }
+
  const operatingStats=[];
  for(const kind of ['computer','dispenser','mixer','printer']){
   if(category!=='ALL'&&category!==kind)continue;
   const list=devices[kind]||[];const byId=new Map(list.map(device=>[device.id,device]));const links=new Map();
   for(const device of list){if(!device.setCode)continue;const linked=links.get(device.setCode)||[];linked.push(device.id);links.set(device.setCode,linked);}
   const references=new Map();for(const machine of machines){const id=machine[kind+'Id'];if(id)references.set(id,(references.get(id)||0)+1);}
-  const activeIds=new Set();let excluded=0;
+  const activeIds=new Set();const excludedSets=[];
   for(const machine of visibleMachines.filter(item=>item.status==='DA_LAP_DAT')){
    const id=machine[kind+'Id'];const device=byId.get(id);
-   if(!machine.nppId||!device||device.setCode!==machine.setCode||!device.isAssigned||links.get(machine.setCode)?.length!==1||references.get(id)!==1){excluded++;continue;}
+   let reason;
+   if (!machine.nppId) reason = 'Chưa gán nhà phân phối';
+   else if (!id) reason = 'Bộ máy chưa có mã thiết bị';
+   else if (!device) reason = 'Không tìm thấy mã thiết bị trong danh sách';
+   else if (device.setCode !== machine.setCode) reason = 'Mã bộ trên thiết bị chưa khớp';
+   else if (!device.isAssigned) reason = 'Thiết bị chưa được đánh dấu đã cấp phát';
+   else if (links.get(machine.setCode)?.length !== 1) reason = 'Nhiều thiết bị cùng loại khai báo thuộc bộ này';
+   else if (references.get(id) !== 1) reason = 'Mã thiết bị được nhiều bộ cùng tham chiếu';
+   if (reason) {
+    excludedSets.push({ setCode: machine.setCode, deviceId: id, reason });
+    continue;
+   }
    activeIds.add(id);
   }
   const incidentTickets=selected.filter(ticket=>repairCategory(ticket.productCategory)===kind&&activeIds.has(ticket.assetCode));
   const faulty=new Set(incidentTickets.map(ticket=>ticket.assetCode)).size;
-  operatingStats.push({id:kind,name:labels[kind],operating:activeIds.size,faulty,incidents:incidentTickets.length,rate:activeIds.size?faulty/activeIds.size*100:null,incidentsPer100:activeIds.size?incidentTickets.length/activeIds.size*100:null,excluded,tickets:incidentTickets});
+  operatingStats.push({id:kind,name:labels[kind],operating:activeIds.size,faulty,incidents:incidentTickets.length,rate:activeIds.size?faulty/activeIds.size*100:null,incidentsPer100:activeIds.size?incidentTickets.length/activeIds.size*100:null,excluded:excludedSets.length,excludedSets,tickets:incidentTickets});
  }
  const operatingTotal=operatingStats.reduce((sum,row)=>sum+row.operating,0);
  const faultyTotal=operatingStats.reduce((sum,row)=>sum+row.faulty,0);

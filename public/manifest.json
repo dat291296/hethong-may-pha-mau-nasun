@@ -9,6 +9,7 @@
     }
   ],
   "start_url": ".",
+  "launch_handler": { "client_mode": "navigate-existing" },
   "display": "standalone",
   "theme_color": "#0f172a",
   "background_color": "#0f172a",

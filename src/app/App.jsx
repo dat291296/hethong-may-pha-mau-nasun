@@ -6,7 +6,9 @@ import {useReplacementEvents} from '../modules/equipment/hooks/useReplacementEve
 import { WorkspaceRegionContext } from '../shared/hooks/useWorkspaceState.js';
 import RegionalWorkspaceBar from './components/RegionalWorkspaceBar.jsx';
 import { defaultWorkspaceRegion, resolveWorkspaceRegion, scopeBrand, scopeWorkspace } from '../shared/workspace/regionalWorkspace.js';
-import { assertAdditionalSetConfirmed } from '../modules/equipment/lib/assemblyGuard.js';
+import { assertInstallationPointAvailable, INSTALLED_SET_STATUSES } from '../modules/equipment/lib/assemblyGuard.js';
+import { canInstallFromWarehouse, hasInstalledPoint, warehouseLabel, withdrawalWarehouseOptions, WAREHOUSE_REGIONS } from '../modules/equipment/lib/machineLifecycle.js';
+import { POINT_TYPE_LABELS, pointType } from '../modules/distributors/lib/pointTypes.js';
 import { isStabilizerMissing, STABILIZER_NPP } from '../modules/equipment/lib/stabilizer.js';
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import Sidebar from './components/Sidebar';
@@ -49,6 +51,7 @@ const Dashboard = lazy(() => import('../modules/dashboard/components/Dashboard')
 const WithdrawalHistory = lazy(() => import('../modules/workflows/components/WithdrawalHistory.jsx'));
 const NppManagement = lazy(() => import('../modules/distributors/components/NppManagement'));
 const AssetManagement = lazy(() => import('../modules/equipment/components/AssetManagement'));
+const MachineLifecycleWorkspace = lazy(() => import('../modules/equipment/components/MachineLifecycleWorkspace'));
 const MaintenanceSchedule = lazy(() => import('../modules/maintenance/components/MaintenanceSchedule'));
 const AuditLogs = lazy(() => import('../modules/audit/components/AuditLogs'));
 const AdminChangeHistory = lazy(() => import('../modules/audit/components/AdminChangeHistory.jsx'));
@@ -96,7 +99,7 @@ function normalizeWarehouseRegion(region) {
   if (value.includes('bắc') || value === 'mb') return 'Miền Bắc';
   if (value.includes('trung') || value === 'mt') return 'Miền Trung';
   if (value.includes('nam') || value === 'mn') return 'Miền Nam';
-  return 'Miền Bắc';
+  return null;
 }
 
 function persistWorkflowCache(key, data) {
@@ -147,6 +150,7 @@ function AppWorkspace() {
   const [qcUsers, setQcUsers] = useState([]);
   const [regionalSelection, setRegionalSelection] = useState(null);
   const [nppCoverageFilter, setNppCoverageFilter] = useState('ALL');
+  const [nppPointTypeFilter, setNppPointTypeFilter] = useState('ALL');
   const regionalIdentity = `${user?.id}:${user?.role}:${user?.managedRegion}`;
   const [brand, setBrand] = useState('ALL');
   const workspaceRegion = regionalSelection?.identity === regionalIdentity
@@ -209,7 +213,7 @@ function AppWorkspace() {
   }, [user]);
 
   // Main State via Supabase hooks
-  const { npps, setNpps, addNpp, editNpp, deleteNpp, importNpps, fetchNppPhotos, reissueQrToken, hasSnapshot: nppsReady, loading: nppsLoading, error: nppsLoadError, refetch: refetchNpps } = useNpps();
+  const { npps, addNpp, editNpp, deleteNpp, importNpps, fetchNppPhotos, reissueQrToken, hasSnapshot: nppsReady, loading: nppsLoading, error: nppsLoadError, refetch: refetchNpps } = useNpps();
   const {
     dispensers, setDispensers, mixers, setMixers, computers, printers, setPrinters, systemSets: storedSystemSets, setSystemSets,
     addStockDevice, editDevice, editDeviceDetails, saveColorantSlots, deleteDevice, deleteSystemSet, assembleSet, replaceEquipment, updateSystemSet, importDevices, importSystemSets, detailsReady: assetDetailsReady, summaryReady: assetSummaryReady, systemSetsReady, ensureDetails: ensureAssetDetails, loading: assetsLoading, loadError: assetsLoadError, refetch: refetchAssets
@@ -226,7 +230,7 @@ function AppWorkspace() {
   };
 
   const { repairTickets, hasRepairSnapshot, fetchTicketDetails, fetchBackupTickets, addTicket, editTicket, deleteTicket, importTickets, loading: repairsLoading, loadError: repairsLoadError, refetch: refetchRepairs } = useRepairs({ enabled: ['dashboard', 'technicianWork', 'repairs'].includes(activeTab) });
-  const { auditLogs, setAuditLogs, addAuditLog, importAuditLogs, refetch: refetchAuditLogs } = useAuditLogs({ enabled: ['auditLogs', 'dashboard'].includes(activeTab) });
+  const { loading: auditHistoryLoading, loadError: auditHistoryError, auditLogs, setAuditLogs, addAuditLog, importAuditLogs, refetch: refetchAuditLogs } = useAuditLogs({ enabled: ['auditLogs', 'dashboard', 'workflows', 'npp', 'assets'].includes(activeTab) });
   const { lockedMonths, lockMonth, unlockMonth, isDateLocked, loading: lockLoading, error: lockError, refetch: refetchLockedMonths } = useLockedMonths();
   const { tintingLogs, importLogs, refetch: refetchTintingLogs } = useTintingLogs({ enabled: activeTab === 'workflows' });
   const withdrawalHistory = useWithdrawalHistory(user.id, ['dashboard', 'workflows'].includes(activeTab));
@@ -495,6 +499,9 @@ function AppWorkspace() {
     try {
       if (!can('npp:create')) throw new Error('Bạn không có quyền thêm nhà phân phối.');
       requireRegionEdit(user, newNpp.region);
+      if (newNpp.pointType === 'C2' && !npps.some(point => point.id === newNpp.parentNppId && pointType(point) === 'NPP')) {
+        throw new Error('C2 phải thuộc một NPP chủ quản.');
+      }
       return await addNpp(newNpp);
     } catch (err) {
       console.error(err);
@@ -509,45 +516,21 @@ function AppWorkspace() {
       if (!can('npp:edit')) throw new Error('Bạn không có quyền sửa nhà phân phối.');
       requireRegionEdit(user, previousNpp?.region);
       requireRegionEdit(user, updatedNpp.region);
-      const wasInactive = String(previousNpp?.status || '').toLowerCase().includes('ngưng');
-      const isNowInactive = String(updatedNpp.status || '').toLowerCase().includes('ngưng');
+      if (updatedNpp.pointType === 'C2' && !npps.some(point => point.id === updatedNpp.parentNppId && point.id !== updatedNpp.id && pointType(point) === 'NPP')) {
+        throw new Error('C2 phải thuộc một NPP chủ quản.');
+      }
+      if (updatedNpp.pointType !== 'NPP' && npps.some(point => point.parentNppId === updatedNpp.id)) {
+        throw new Error('Điểm này còn C2 trực thuộc. Đổi NPP chủ quản của các C2 trước.');
+      }
+      if (updatedNpp.pointType === 'DEALER' && systemSets.some(set => set.nppId === updatedNpp.id && hasInstalledPoint(set))) {
+        throw new Error('Đại lý bán lẻ chưa được gắn bộ máy. Chuyển hoặc thu hồi bộ hiện tại trước khi đổi loại điểm.');
+      }
       const persistence = await editNpp(updatedNpp.id, updatedNpp);
       if (!persistence?.queued) {
         if (isDevMode) setSystemSets(previous => previous.map(machine => machine.nppId === updatedNpp.id ? { ...machine, region: updatedNpp.region, province: updatedNpp.province } : machine));
         else await refetchAssets();
       }
 
-      if (!wasInactive && isNowInactive) {
-        const assignedSets = systemSets.filter(set => String(set.nppId || set.npp_id || '') === String(updatedNpp.id));
-        const warehouseRegion = normalizeWarehouseRegion(updatedNpp.region);
-        for (const set of assignedSets) {
-          const setCode = set.setCode || set.set_code;
-          const recallNote = `Tự động thu hồi về kho ngày ${new Date().toISOString().split('T')[0]} do NPP ${updatedNpp.name} ngưng hợp tác.`;
-          await updateSystemSet(setCode, {
-            nppId: null,
-            npp_id: null,
-            nppName: 'Tự do trong kho',
-            npp_name: 'Tự do trong kho',
-            region: warehouseRegion,
-            province: updatedNpp.province || set.province || '',
-            status: 'TRONG_KHO',
-            notes: [set.notes, recallNote].filter(Boolean).join('\n')
-          });
-        }
-
-        if (assignedSets.length > 0) {
-          await addAuditLog({
-            type: 'THU HỒI TỰ ĐỘNG – NPP NGƯNG HỢP TÁC',
-            setCode: assignedSets.map(set => set.setCode || set.set_code).join(', '),
-            nppId: updatedNpp.id,
-            nppName: updatedNpp.name,
-            serialList: assignedSets.map(set => set.setCode || set.set_code).join(', '),
-            technician: user?.name || user?.full_name || 'Hệ thống',
-            reason: 'Nhà phân phối chuyển trạng thái Đã ngưng hợp tác',
-            notes: `Đã thu hồi ${assignedSets.length} bộ máy về kho tự do ${warehouseRegion}; thiết bị trong bộ được giữ nguyên.`
-          });
-        }
-      }
       return persistence;
     } catch (err) {
       console.error(err);
@@ -557,7 +540,8 @@ function AppWorkspace() {
   };
 
   const handleDeleteNpp = async (nppId) => {
-    const hasAssignedSets = systemSets.some(s => s.nppId === nppId && s.status === 'DA_LAP_DAT');
+    const hasAssignedSets = systemSets.some(s => s.nppId === nppId && hasInstalledPoint(s));
+    if (npps.some(point => point.parentNppId === nppId)) throw new Error('NPP còn C2 trực thuộc. Cập nhật NPP chủ quản của các C2 trước.');
     if (hasAssignedSets) {
       alert('Không thể xóa NPP này vì vẫn còn bộ máy đang lắp đặt. Vui lòng thu hồi bộ máy trước!');
       return;
@@ -634,14 +618,17 @@ function AppWorkspace() {
   };
 
   const handleAssembleSet = async (newCombo) => {
+    if (npps.some(point => point.id === newCombo.nppId && pointType(point) === 'DEALER')) throw new Error('Đại lý bán lẻ chưa được gắn bộ máy.');
+    if (!newCombo.nppId && !WAREHOUSE_REGIONS.includes(newCombo.region)) throw new Error('Chọn kho miền để lưu bộ máy chưa lắp.');
     let assignedSets = systemSets;
     if (newCombo.nppId && isSupabaseConfigured) {
       if (!navigator.onLine) throw new Error('Cần kết nối mạng để kiểm tra bộ máy NPP đang có trước khi ghép.');
-      const { data, error } = await supabase.from('system_sets').select('set_code,npp_id').eq('npp_id', newCombo.nppId).limit(100);
+      const { data, error } = await supabase.from('system_sets').select('set_code,npp_id,status')
+        .eq('npp_id', newCombo.nppId).in('status', INSTALLED_SET_STATUSES).limit(1);
       if (error) throw new Error('Chưa kiểm tra được bộ máy hiện có của NPP. Nội dung chưa được lưu.');
       assignedSets = data || [];
     }
-    assertAdditionalSetConfirmed(assignedSets, newCombo.nppId, newCombo.confirmAdditionalSet);
+    assertInstallationPointAvailable(assignedSets, newCombo.nppId);
 
     if (user?.role === 'technician') requireRegionEdit(user, newCombo.region);
     const disp = dispensers.find(d => d.id === newCombo.dispenserId);
@@ -655,8 +642,8 @@ function AppWorkspace() {
       set_code: setCode,
       operationId:newCombo.operationId,
       npp_id: newCombo.nppId || null,
-      npp_name: newCombo.nppName || 'Kho Tổng Trung Tâm',
-      region: newCombo.region || 'Kho Tổng',
+      npp_name: newCombo.nppId ? newCombo.nppName : warehouseLabel(newCombo.region),
+      region: newCombo.region,
       province: newCombo.province || '',
       dispenser_id: disp?.id || null,
       dispenser_serial: disp?.serial || '',
@@ -696,7 +683,11 @@ function AppWorkspace() {
   };
 
   const handleInstallSubmit = async (data) => {
+    assertInstallationPointAvailable(systemSets, data.nppId, data.setCode);
+    const source = systemSets.find(set => set.setCode === data.setCode);
+    if (!canInstallFromWarehouse(source)) throw new Error('Bộ máy chưa đủ điều kiện lắp đặt.');
     const targetNpp = npps.find(n => n.id === data.nppId);
+    if (pointType(targetNpp) === 'DEALER') throw new Error('Đại lý bán lẻ chưa được gắn bộ máy.');
     const workflowData = {
       ...data,
       nppName: targetNpp?.name || 'NPP',
@@ -708,18 +699,21 @@ function AppWorkspace() {
     try {
       const transaction = await executeWorkflowTransaction('INSTALL', workflowData);
       {
-        if (transaction.queued) {
+        if (transaction.demo) {
           setSystemSets(prev => {
             const updated = prev.map(set => (set.setCode || set.set_code) === data.setCode ? {
               ...set, nppId: data.nppId, npp_id: data.nppId,
               nppName: workflowData.nppName, npp_name: workflowData.nppName,
               region: workflowData.region, province: workflowData.province,
               status: 'DA_LAP_DAT', installDate: data.installedDate,
-              lastMaintenanceDate: data.installedDate, nextMaintenanceDue: data.nextMaintenanceDue,
+              lastMaintenanceDate: set.withdrawnAt ? set.lastMaintenanceDate : data.installedDate,
+              nextMaintenanceDue: set.withdrawnAt ? set.nextMaintenanceDue : data.nextMaintenanceDue,
+              operatingState: 'RUNNING', warehouseState: null,
             } : set);
             persistWorkflowCache('system_sets', updated);
             return updated;
           });
+          await addAuditLog({ type: 'LẮP ĐẶT MỚI', setCode: data.setCode, nppId: data.nppId, nppName: workflowData.nppName, technician: data.technician });
         } else {
           await Promise.allSettled([refetchAssets(), refetchNpps(), refetchAuditLogs()]);
         }
@@ -734,50 +728,55 @@ function AppWorkspace() {
   };
 
   const handleWithdrawSubmit = async (data) => {
+    if (!data.technicianId) throw Object.assign(new Error('WITHDRAW_TECHNICIAN_REQUIRED'), { code: 'NWT01' });
     const targetSet = systemSets.find(s => s.setCode === data.setCode);
+    if (!targetSet || !hasInstalledPoint(targetSet) || targetSet.ownership !== 'COMPANY') {
+      throw new Error('Chỉ thu hồi bộ đang lắp có xác nhận công ty cấp. Máy khách nhận sửa được cập nhật tại Vòng đời bộ máy.');
+    }
     const targetNpp = npps.find(npp => String(npp.id) === String(targetSet?.nppId || targetSet?.npp_id || ''));
-    const isDistributorClosure = String(data.reason || '').toLowerCase().includes('ngưng hợp tác');
-    const warehouseRegion = normalizeWarehouseRegion(targetNpp?.region || targetSet?.region);
+    const sourceRegion = normalizeWarehouseRegion(targetSet.region);
+    const warehouseRegion = data.warehouseRegion;
+    requireRegionEdit(user, sourceRegion);
+    if (!sourceRegion || !withdrawalWarehouseOptions(user, sourceRegion).includes(warehouseRegion)) {
+      throw new Error('Chọn kho miền nhận bộ máy trong phạm vi được phép.');
+    }
+    const warehouseName = warehouseLabel(warehouseRegion);
 
     try {
       const workflowData = {
         ...data,
+        technicianId: data.technicianId,
         sourceNppId: targetNpp?.id || targetSet?.nppId || targetSet?.npp_id || null,
         sourceNppName: targetNpp?.name || targetSet?.nppName || '',
         warehouseRegion,
-        isDistributorClosure,
+        isDistributorClosure: false,
         photos: data.photos || [],
-        notes: `${data.deviceCondition} | ${data.notes || ''}`
+        notes: `${warehouseName} · ${data.deviceCondition} | ${data.notes || ''}`
       };
       const transaction = await executeWorkflowTransaction('WITHDRAW', workflowData);
       {
-        if (transaction.queued) {
+        if (transaction.demo) {
           setSystemSets(prev => {
             const updated = prev.map(set => {
               const sameSet = (set.setCode || set.set_code) === data.setCode;
-              const sameNpp = isDistributorClosure && String(set.nppId || set.npp_id || '') === String(workflowData.sourceNppId || '');
-              return sameSet || sameNpp ? {
-                ...set, nppId: null, npp_id: null, nppName: 'Tự do trong kho', npp_name: 'Tự do trong kho',
-                region: warehouseRegion, status: 'TRONG_KHO'
+              return sameSet ? {
+                ...set, nppId: null, npp_id: null, nppName: warehouseName, npp_name: warehouseName,
+                region: warehouseRegion, status: 'TRONG_KHO', warehouseState: 'WAITING_RECEIPT',
+                withdrawnPointId: workflowData.sourceNppId, withdrawnAt: new Date().toISOString(),
+                operatingState: null, stoppedAt: null, restoredAt: null, serviceAppointmentAt: null, serviceTechnician: null
               } : set;
             });
             persistWorkflowCache('system_sets', updated);
             return updated;
           });
-          if (isDistributorClosure && targetNpp) {
-            setNpps(prev => {
-              const updated = prev.map(npp => npp.id === targetNpp.id ? { ...npp, status: 'Đã ngưng hợp tác' } : npp);
-              persistWorkflowCache('npps', updated);
-              return updated;
-            });
-          }
+          await addAuditLog({ type: 'THU HỒI', setCode: data.setCode, nppId: workflowData.sourceNppId, nppName: workflowData.sourceNppName, technician: data.technician, reason: data.reason, notes: workflowData.notes });
         } else {
           // The receipt already confirms the withdrawal. Refresh the lists without holding the form open.
           void Promise.all([refetchAssets(), refetchNpps(), refetchAuditLogs()])
             .catch(() => console.warn('[Withdrawal] Background refresh failed'));
           withdrawalHistory.refresh();
         }
-        setWorkflowResult({ mode: 'WITHDRAW', setCode: data.setCode, sourceNpp: workflowData.sourceNppName || targetSet?.nppName || 'NPP', destinationNpp: `Tự do trong kho - ${warehouseRegion}`, queued: Boolean(transaction.queued) });
+        setWorkflowResult({ mode: 'WITHDRAW', setCode: data.setCode, sourceNpp: workflowData.sourceNppName || targetSet?.nppName || 'NPP', destinationNpp: `${warehouseName} · Chờ bảo dưỡng`, queued: Boolean(transaction.queued) });
         return;
       }
     } catch (err) {
@@ -787,7 +786,9 @@ function AppWorkspace() {
   };
 
   const handleTransferSubmit = async (data) => {
+    assertInstallationPointAvailable(systemSets, data.newNppId, data.setCode);
     const targetNpp = npps.find(n => n.id === data.newNppId);
+    if (pointType(targetNpp) === 'DEALER') throw new Error('Đại lý bán lẻ chưa được gắn bộ máy.');
     const targetSet = systemSets.find(s => s.setCode === data.setCode);
 
     try {
@@ -802,7 +803,7 @@ function AppWorkspace() {
       };
       const transaction = await executeWorkflowTransaction('TRANSFER', workflowData);
       {
-        if (transaction.queued) {
+        if (transaction.demo) {
           setSystemSets(prev => {
             const updated = prev.map(set => (set.setCode || set.set_code) === data.setCode ? {
               ...set, nppId: data.newNppId, npp_id: data.newNppId,
@@ -829,13 +830,40 @@ function AppWorkspace() {
     if (!can('asset:edit')) throw new Error('Bạn không có quyền sửa bộ máy.');
     const source = systemSets.find(item => item.setCode === setCode);
     if (!source) throw new Error('Không tìm thấy bộ máy.');
+    const nppId = 'nppId' in updates ? updates.nppId : 'npp_id' in updates ? updates.npp_id : source.nppId;
+    const occupiesPoint = INSTALLED_SET_STATUSES.includes(updates.status ?? source.status);
+    if (hasInstalledPoint(source) && (!occupiesPoint || nppId !== source.nppId)) {
+      throw new Error('Dùng chức năng Thu hồi hoặc Điều chuyển để đổi điểm lắp.');
+    }
+    if (!hasInstalledPoint(source) && occupiesPoint && nppId) {
+      throw new Error('Dùng chức năng Lắp đặt để cấp bộ máy vào điểm.');
+    }
+    if (occupiesPoint && (nppId !== source.nppId || !INSTALLED_SET_STATUSES.includes(source.status))) {
+      assertInstallationPointAvailable(systemSets, nppId, setCode);
+    }
     if (user?.role === 'technician') {
       requireRegionEdit(user, source.region);
       requireRegionEdit(user, updates.region ?? source.region);
-      const nppId = updates.nppId ?? updates.npp_id ?? source.nppId;
       if (nppId) requireRegionEdit(user, npps.find(item => item.id === nppId)?.region);
     }
     return updateSystemSet(setCode, updates);
+  };
+
+  const canEditLifecycle = set => {
+    if (!can('asset:edit')) return false;
+    try { requireRegionEdit(user, set.region); return true; } catch { return false; }
+  };
+
+  const handleLifecycleUpdate = async (set, updates) => {
+    if (!canEditLifecycle(set)) throw new Error('Bạn không có quyền cập nhật bộ máy ở miền này.');
+    if (!navigator.onLine) throw Object.assign(new Error('ONLINE_CONFIRMATION_REQUIRED'), { code: 'ONLINE_CONFIRMATION_REQUIRED' });
+    if (updates.warehouseState === 'READY' && ['dispenserId', 'mixerId', 'computerId', 'printerId'].some(key => !set[key])) {
+      throw new Error('Bộ máy chưa đủ thiết bị đã liên kết. Kiểm tra hồ sơ thiết bị trước khi xác nhận đạt.');
+    }
+    const result = await handleUpdateRegionalSet(set.setCode, { ...updates, expectedRevision: set.updatedAt, requireOnline: true });
+    if (result?.queued) throw new Error('Cập nhật đang chờ đồng bộ. Kiểm tra trạng thái trước khi thực hiện bước tiếp theo.');
+    if (isDevMode) await addAuditLog({ type: 'VẬN HÀNH BỘ MÁY', setCode: set.setCode, nppId: set.nppId || set.withdrawnPointId,
+      nppName: set.nppName, technician: updates.serviceTechnician || user?.name, notes: updates.lifecycleNote || '' });
   };
 
   const handleCompleteMaintenance = async (maintData) => {
@@ -1028,7 +1056,21 @@ function AppWorkspace() {
               setWorkspaceFilter('ALL');
             }}>{value === 'ALL' ? 'Tất cả hãng' : value.toUpperCase()}</button>)}
           </div>}
-          {!['users', 'adminChanges', 'techHandbook', 'profile', 'syncLog', 'offline', 'appSettings'].includes(activeTab) && <RegionalWorkspaceBar key={regionalIdentity} user={user} region={workspaceRegion} onChange={setWorkspaceRegion} counts={regionCounts} compact={activeTab === 'npp'} extra={activeTab === 'npp' ? <label className="coverage-inline">Ghép bộ<select aria-label="Lọc NPP theo tình trạng ghép bộ" className="form-select" value={nppCoverageFilter} onChange={event => setNppCoverageFilter(event.target.value)}><option value="ALL">Tất cả NPP</option><option value="ASSIGNED">Đã ghép bộ</option><option value="UNASSIGNED">Chưa ghép bộ</option></select></label> : null} />}
+          {!['dashboard', 'users', 'adminChanges', 'techHandbook', 'profile', 'syncLog', 'offline', 'appSettings'].includes(activeTab) && <RegionalWorkspaceBar key={regionalIdentity} user={user} region={workspaceRegion} onChange={setWorkspaceRegion} counts={regionCounts} compact={activeTab === 'npp'} extra={activeTab === 'npp' ? (
+            <div className="npp-top-filters">
+              <label className="coverage-inline">Ghép bộ
+                <select aria-label="Lọc NPP theo tình trạng ghép bộ" className="form-select" value={nppCoverageFilter} onChange={event => setNppCoverageFilter(event.target.value)}>
+                  <option value="ALL">Tất cả</option><option value="ASSIGNED">Đã ghép bộ</option><option value="UNASSIGNED">Chưa ghép bộ</option><option value="WITHDRAWN">Đã thu hồi</option>
+                </select>
+              </label>
+              <label className="coverage-inline">Loại điểm
+                <select aria-label="Lọc theo loại điểm" className="form-select" value={nppPointTypeFilter} onChange={event => setNppPointTypeFilter(event.target.value)}>
+                  <option value="ALL">Tất cả</option>
+                  {Object.entries(POINT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            </div>
+          ) : null} />}
           {startupIncomplete && <aside className="startup-data-status">
             <span role="status">{startupUnavailable ? 'Một số phần chưa có dữ liệu trên thiết bị.' : 'Đang tải các phần dữ liệu còn lại…'}</span>
             {startupUnavailable && navigator.onLine && <button type="button" className="btn btn-secondary btn-sm" disabled={nppsLoading || assetsLoading || repairsLoading} onClick={refreshStartup}>Thử tải lại</button>}
@@ -1046,6 +1088,9 @@ function AppWorkspace() {
               systemSets={machinesReady ? regionalData.systemSets : undefined}
               machinesReady={machinesReady}
               dataReady={workDataReady}
+              pointsReady={nppsReady}
+              attentionSets={scopedUnstabilizedAlerts}
+              onOpenMachineProfile={machine => { rememberMachineProfile(machine, 'equipment'); navigateWorkspace('assets', machine.setCode); }}
               npps={regionalData.npps}
               teamUsers={qcUsers}
               onNavigate={navigateWorkspace}
@@ -1057,6 +1102,8 @@ function AppWorkspace() {
 
           {activeTab === 'dashboard' && (
             <Dashboard
+              onRegionChange={setWorkspaceRegion}
+              onOpenMachineProfile={machine => { rememberMachineProfile(machine, 'lifecycle'); navigateWorkspace('assets', machine.setCode); }}
               nppsReady={nppsReady}
               machinesReady={machinesReady}
               inventoryReady={assetSummaryReady}
@@ -1066,16 +1113,14 @@ function AppWorkspace() {
               withdrawalHistory={withdrawalHistory}
               replacementEvents={brandData.replacementEvents}
               replacementHistoryError={replacementHistory.error}
-              teamUsers={qcUsers}
               systemSets={regionalData.systemSets}
               npps={regionalData.npps}
+              pointCatalog={npps}
               dispensers={regionalData.dispensers}
               mixers={regionalData.mixers}
               computers={regionalData.computers}
               printers={regionalData.printers}
               repairTickets={regionalData.repairTickets}
-              maintenanceAlerts={scopedMaintenanceAlerts}
-              unstabilizedAlerts={scopedUnstabilizedAlerts}
               setActiveTab={navigateMain}
               onNavigateWorkspace={navigateWorkspace}
               onOpenNewInstallation={() => setWorkflowMode('INSTALL')}
@@ -1093,6 +1138,9 @@ function AppWorkspace() {
               onReload={refetchNpps}
               coverageFilter={nppCoverageFilter}
               onCoverageFilterChange={setNppCoverageFilter}
+              pointTypeFilter={nppPointTypeFilter}
+              onPointTypeFilterChange={setNppPointTypeFilter}
+              auditLogs={regionalData.auditLogs}
               globalSearch={globalSearch}
               npps={regionalData.npps}
               systemSets={regionalData.systemSets}
@@ -1126,6 +1174,8 @@ function AppWorkspace() {
 
           {activeTab === 'assets' && (!assetDetailsReady ? <ModuleLoadingSkeleton type="assets" /> : (
             <AssetManagement
+              auditHistoryLoading={auditHistoryLoading}
+              auditHistoryError={auditHistoryError}
               onSaveSlots={saveColorantSlots}
               catalog={{ systemSets, npps, dispensers, mixers, computers, printers }}
               globalSearch={globalSearch}
@@ -1133,7 +1183,6 @@ function AppWorkspace() {
               repairTickets={regionalData.repairTickets}
               auditLogs={regionalData.auditLogs}
               onRequestRepair={requestMachineRepair}
-              onRequestMaintenance={(machine,tab) => { rememberMachineProfile(machine,tab); navigateWorkspace('maintenance', machine.setCode); }}
               initialProfile={machineProfileReturn?.machine}
               onProfileRestored={() => setMachineProfileReturn(null)}
               systemSets={regionalData.systemSets}
@@ -1212,7 +1261,7 @@ function AppWorkspace() {
                   Trung Tâm Nghiệp Vụ Cấp Phát, Thu Hồi & Điều Chuyển Thiết Bị
                 </h2>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px' }}>
-                  Thực hiện các tác nghiệp trực quan với quy trình tự động thiết lập hạn bảo trì 1 năm và xuất biên bản bàn giao.
+                  Quản lý lắp đặt, thu hồi và điều chuyển bộ máy theo điểm.
                 </p>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
@@ -1254,6 +1303,9 @@ function AppWorkspace() {
                 </div>
               )}
               <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} />
+              <MachineLifecycleWorkspace sets={regionalData.systemSets} warehouseSets={brandData.systemSets} points={npps} auditLogs={regionalData.auditLogs}
+                technicians={qcUsers} onSave={handleLifecycleUpdate} canEdit={canEditLifecycle} demo={isDevMode}
+                loading={!machinesReady} error={assetsLoadError} />
             </div>
           )}
 

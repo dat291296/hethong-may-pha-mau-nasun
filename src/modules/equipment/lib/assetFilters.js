@@ -1,6 +1,7 @@
 import { matchesSearch, matchesDateRange } from '../../../shared/workspace/workspaceFilters.js';
 import { isRepairAwaitingReturn } from '../../repairs/lib/repairClassification.js';
 import { displayEquipmentCode } from './equipmentCodes.js';
+import { machineLocation } from './machineLifecycle.js';
 
 export function naturalAssetOrder(a, b, key = 'id') {
   const code = row => ['id', 'setCode'].includes(key) ? displayEquipmentCode(row) : String(row?.[key] || displayEquipmentCode(row));
@@ -26,11 +27,12 @@ export function filterAssetSets(sets, distributors, repairIndex, filters, today)
   return sets.filter(set => {
     const npp = npps.get(set.nppId);
     if (filters.model !== 'ALL' && set.dispenserModel !== filters.model) return false;
-    if (filters.status !== 'ALL' && set.status !== filters.status) return false;
+    const inWithdrawal = set.status === 'DA_THU_HOI' || (set.status === 'TRONG_KHO' && Boolean(set.warehouseState));
+    if (filters.status === 'DA_THU_HOI' ? !inWithdrawal : filters.status !== 'ALL' && set.status !== filters.status) return false;
     if (filters.province !== 'ALL' && (set.province || npp?.province) !== filters.province) return false;
     if (filters.owner !== 'ALL' && set.technician !== filters.owner) return false;
     if (!matchesSearch(filters.search, [displayEquipmentCode(set), set.setCode, set.nppName, set.dispenserSerial, set.mixerSerial,
-      set.computerSerial, set.printerSerial, set.province, set.region, npp?.phone])) return false;
+      set.computerSerial, set.printerSerial, set.province, set.region, npp?.phone, npp?.pointType, machineLocation(set, npp)])) return false;
     if (!matchesDateRange(set.installDate || set.installedDate, filters.from, filters.to)) return false;
     if (filters.quick === 'ALL') return true;
     if (filters.quick === 'STOCK') return set.status === 'TRONG_KHO';

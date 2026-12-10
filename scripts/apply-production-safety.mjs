@@ -19,11 +19,18 @@ const operational = process.argv.includes('--operational');
 const replacement = process.argv.includes('--replacement');
 const security = process.argv.includes('--security');
 const equipmentCodes = process.argv.includes('--equipment-codes');
-if ([auditOnly,operational,replacement,security,equipmentCodes].filter(Boolean).length > 1) throw new Error('Choose exactly one migration mode');
-const migrations = equipmentCodes ? ['migrations/20261203090000_equipment_management_codes.sql'] : security ? ['migrations/20261020082117_session_upload_privilege_hardening.sql'] : replacement ? ['migrations/20261019074616_equipment_replacement_history.sql'] : operational ? ['migrations/20261017075603_roadmap_operational_integrity.sql'] : auditOnly ? ['audit_logs_append_only.sql'] : ['sensitive_action_reauthentication.sql', 'technical_document_uploads_migration.sql',
+const installationLifecycle = process.argv.includes('--installation-lifecycle');
+if ([auditOnly,operational,replacement,security,equipmentCodes,installationLifecycle].filter(Boolean).length > 1) throw new Error('Choose exactly one migration mode');
+const lifecycleMigrations = [
+  'migrations/20261209100000_one_set_per_installation_point.sql',
+  'migrations/20261209110000_installation_lifecycle.sql',
+  'migrations/20261209120000_edit_installation_point_types.sql',
+  'migrations/20261209130000_withdrawal_warehouse_selection.sql',
+];
+const migrations = installationLifecycle ? lifecycleMigrations : equipmentCodes ? ['migrations/20261203090000_equipment_management_codes.sql'] : security ? ['migrations/20261020082117_session_upload_privilege_hardening.sql'] : replacement ? ['migrations/20261019074616_equipment_replacement_history.sql'] : operational ? ['migrations/20261017075603_roadmap_operational_integrity.sql'] : auditOnly ? ['audit_logs_append_only.sql'] : ['sensitive_action_reauthentication.sql', 'technical_document_uploads_migration.sql',
   'technical_storage_recent_auth.sql', 'device_edit_atomic.sql', 'optional_device_serial.sql', 'account_npp_integrity.sql', 'technician_region_write_migration.sql', 'technician_national_read_admin_session.sql', 'trusted_session_revocation.sql', 'revoked_session_write_guard.sql'];
 // Every legacy entry point finishes with the same versioned authorization contract.
-if (!equipmentCodes) {
+if (!equipmentCodes && !installationLifecycle) {
   if (!migrations.includes('migrations/20261020082117_session_upload_privilege_hardening.sql')) migrations.push('migrations/20261020082117_session_upload_privilege_hardening.sql');
   migrations.push('migrations/20261028015716_security_upgrade_canonical_guards.sql');
   migrations.push('migrations/20261028063410_security_upgrade_internal_rate_limit_grants.sql');
@@ -86,11 +93,15 @@ DO $$ BEGIN
   END IF;
 END $$;
 ` : '';
+const lifecycleVerification = staging && installationLifecycle
+  ? '\nSAVEPOINT lifecycle_fixture;\n' + await readFile('scripts/verify-installation-lifecycle.rollback.sql', 'utf8')
+    + '\nROLLBACK TO SAVEPOINT lifecycle_fixture;\n'
+  : '';
 const child = spawn('psql', ['--dbname=' + destination.href, '-X', '-q', '-v', 'ON_ERROR_STOP=1'], {
   env: { ...process.env, PGSSLMODE: 'require' }, stdio: ['pipe', 'ignore', 'ignore'],
 });
 child.stdin.on('error', () => {});
-child.stdin.end(snapshot + statements.join('\n') + auditVerification + securityContract + verify);
+child.stdin.end(snapshot + statements.join('\n') + lifecycleVerification + auditVerification + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));

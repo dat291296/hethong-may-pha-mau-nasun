@@ -1,4 +1,5 @@
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
+import { warehouseLabel, WAREHOUSE_REGIONS } from '../lib/machineLifecycle.js';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { matchesSearch } from '../../../shared/workspace/workspaceFilters.js';
 import DraftNotice from '../../../shared/components/DraftNotice.jsx';
@@ -26,8 +27,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                   {assemblyError && <p className="resource-error" role="alert">{assemblyError}</p>}
                   {existingNppSets.length > 0 && <div className="repair-missing-fields" role="alert">
                     <strong>{newSetData.nppName} đã có {existingNppSets.length} bộ máy: {existingNppSets.map(displayEquipmentCode).join(', ')}</strong>
-                    <p>Kiểm tra bộ máy đang sử dụng trước khi ghép thêm để tránh cấp phát nhầm.</p>
-                    <label><input type="checkbox" checked={newSetData.confirmAdditionalSet === true} onChange={event => setNewSetData(previous => ({ ...previous, confirmAdditionalSet: event.target.checked }))} /> Tôi xác nhận cần ghép thêm một bộ máy mới cho NPP này</label>
+                    <p>Mỗi điểm chỉ có một bộ máy. Chọn điểm còn trống hoặc ghép bộ vào kho.</p>
                   </div>}
                   {/* NPP Selector & Set Code */}
                   <div className="responsive-form-grid" style={{ marginBottom: '12px' }}>
@@ -70,8 +70,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                           setNewSetData({
                             ...newSetData,
                             nppId: selectedId,
-                            confirmAdditionalSet: false,
-                            nppName: targetNpp ? targetNpp.name : 'Kho Tổng Trung Tâm',
+                            nppName: targetNpp?.name || '',
                             region: targetNpp ? (targetNpp.region || '') : '',
                             province: targetNpp ? (targetNpp.province || '') : '',
                             salesperson: targetNpp ? (targetNpp.salesperson || '') : '',
@@ -79,18 +78,26 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                           });
                         }}
                       >
-                        <option value="">-- Kho Tổng Trung Tâm (Chưa chọn NPP) --</option>
+                        <option value="">Chưa lắp · Lưu vào kho miền</option>
                         {npps
                           .filter(npp => {
+                            if (npp.pointType === 'DEALER') return false;
                             if (!nppSearchTerm.trim()) return true;
                             return matchesSearch(nppSearchTerm,[npp.name,npp.code,npp.id,npp.province,npp.salesperson,npp.phone]);
                           })
                           .map(npp => (
                             <option key={npp.id} value={npp.id}>
-                              {npp.name} ({npp.code || npp.id}) — {npp.province || npp.region || 'TQ'} {npp.salesperson ? `(KD: ${npp.salesperson})` : ''}
+                              {npp.pointType === 'C2' && 'C2 · '}{npp.name} ({npp.code || npp.id}) — {npp.province || npp.region || 'TQ'} {npp.salesperson ? `(KD: ${npp.salesperson})` : ''}
                             </option>
                           ))}
                       </select>
+                      {!newSetData.nppId && <label className="form-group">Kho lưu bộ máy
+                        <select className="form-select" value={newSetData.region || ''} required
+                          onChange={event => setNewSetData({ ...newSetData, region: event.target.value, nppName: warehouseLabel(event.target.value) })}>
+                          <option value="">Chọn kho miền</option>
+                          {WAREHOUSE_REGIONS.map(region => <option key={region} value={region}>{warehouseLabel(region)}</option>)}
+                        </select>
+                      </label>}
                     </div>
                   </div>
 
@@ -292,7 +299,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                 </div>
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={closeAssembly} disabled={assembling}>Hủy Bỏ</button>
-                  <button type="submit" className="btn btn-primary" disabled={assembling || Boolean(assemblyDraft.existing) || (existingNppSets.length>0 && newSetData.confirmAdditionalSet!==true)}>Xác Nhận Tạo Bộ Combo</button>
+                  <button type="submit" className="btn btn-primary" disabled={assembling || Boolean(assemblyDraft.existing) || existingNppSets.length > 0}>Xác Nhận Tạo Bộ Combo</button>
                 </div>
               </form>
             </div>

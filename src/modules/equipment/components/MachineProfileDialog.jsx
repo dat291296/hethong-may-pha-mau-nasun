@@ -1,3 +1,4 @@
+import { machineLocation } from '../lib/machineLifecycle.js';
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import ColorantSlots from './ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
@@ -6,15 +7,16 @@ import { missingSystemSetFields } from '../lib/dataCompleteness.js';
 import TechnicalResources from '../../handbook/components/TechnicalResources';
 import { MachineProfileSummary, MachineProfileHistory } from './MachineProfileSummary.jsx';
 import React from 'react';
+import MachineProvenance from './MachineProvenance.jsx';
 import SafePortal from '../../../shared/components/SafePortal.jsx';
 import { Camera, ZoomIn, Upload } from 'lucide-react';
 import LazyImage from '../../../shared/components/LazyImage.jsx';
 import { isUnknownSerial } from '../lib/deviceSerial.js';
 
-export default function MachineProfileDialog({ onSaveSlots, can, computers, dispensers, editingDevice, editingSet, getSetPhotos, handleOpenEditDevice, handleOpenEditSet, machineProfile, mixers, onReplaceEquipment, onRequestMaintenance, onRequestRepair, printers, profileTab: requestedTab, replacementEvents, replacementHistoryError, selectedSetDetails, setProfileTab, setReplacement, setSelectedPhotoViewer, setSelectedSetDetails, systemSets, user }) {
+export default function MachineProfileDialog({ auditLogs = [], points = [], auditHistoryError = '', auditHistoryLoading = false, onSaveSlots, can, computers, dispensers, editingDevice, editingSet, getSetPhotos, handleOpenEditDevice, handleOpenEditSet, machineProfile, mixers, onReplaceEquipment, printers, profileTab: requestedTab, replacementEvents, replacementHistoryError, selectedSetDetails, setProfileTab, setReplacement, setSelectedPhotoViewer, setSelectedSetDetails, systemSets, user }) {
   const showDocuments = selectedSetDetails && !selectedSetDetails.nppId && !machineProfile?.npp;
   const missingFields = selectedSetDetails ? missingSystemSetFields(selectedSetDetails) : [];
-  const tabs = [['equipment', 'Thiết bị'], ['history', 'Lịch sử']];
+  const tabs = [['equipment', 'Thiết bị'], ['lifecycle', 'Vòng đời bộ máy'], ['origins', 'Nguồn gốc thiết bị'], ['history', 'Lịch sử']];
   if (showDocuments) tabs.push(['documents', 'Tài liệu & Ảnh']);
   const profileTab = tabs.some(([key]) => key === requestedTab) ? requestedTab : 'equipment';
   return (<>
@@ -30,7 +32,7 @@ export default function MachineProfileDialog({ onSaveSlots, can, computers, disp
                       Hồ Sơ Máy · {displayEquipmentCode(selectedSetDetails)}
                     </h3>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      🏢 {selectedSetDetails.nppName || 'Kho Tổng Trung Tâm'} ({selectedSetDetails.province || selectedSetDetails.region || 'Toàn Quốc'})
+                      {machineLocation(selectedSetDetails, machineProfile?.npp)}
                     </div>
                   </div>
                 </div>
@@ -38,7 +40,8 @@ export default function MachineProfileDialog({ onSaveSlots, can, computers, disp
               </div>
 
               <div className="modal-body machine-profile-body">{profileTab!=='equipment' && <button className="btn btn-secondary btn-sm" onClick={()=>setProfileTab('equipment')}>← Quay lại hồ sơ máy</button>}
-<div className="workspace-tabs">{tabs.map(([key,label]) => <button key={key} aria-pressed={profileTab === key} onClick={() => setProfileTab(key)}>{label}</button>)}<button disabled={!can('repair:create') || !onRequestRepair} onClick={() => { onRequestRepair(selectedSetDetails,profileTab); }}>Tạo phiếu sửa chữa</button><button disabled={!can('asset:edit') || !onRequestMaintenance} onClick={() => { onRequestMaintenance(selectedSetDetails,profileTab); }}>Bảo trì</button></div>
+<div className="workspace-tabs">{tabs.map(([key,label]) => <button key={key} aria-pressed={profileTab === key} onClick={() => setProfileTab(key)}>{label}</button>)}</div>
+                {['lifecycle', 'origins'].includes(profileTab) && <MachineProvenance mode={profileTab} machine={selectedSetDetails} profile={machineProfile} equipment={{ computer: computers, dispenser: dispensers, mixer: mixers, printer: printers }} points={points} auditLogs={auditLogs} replacementEvents={replacementEvents} historyError={[auditHistoryError, replacementHistoryError].filter(Boolean).join(' ')} loading={auditHistoryLoading} />}
                 {profileTab === 'history' && <>{replacementHistoryError&&<p role="alert" className="resource-error">{replacementHistoryError}</p>}<MachineProfileHistory items={[...machineProfile.history.filter(item=>!replacementEvents.some(event=>item.key==='audit:AUDIT-'+event.operation_id)),...replacementEvents.filter(event=>event.set_code===selectedSetDetails.setCode).map(event=>({key:'replacement:'+event.operation_id,title:event.action==='relink'?'Đối chiếu liên kết':'Lắp / tháo thiết bị',at:event.changed_at,detail:`${event.category}: ${event.old_device_id||'Chưa gán'} → ${event.new_device_id}. ${event.reason}`,status:event.old_condition}))].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0))}/></>}
                 {profileTab === 'documents' && <TechnicalResources machineModel={selectedSetDetails.dispenserModel} modelOptions={[...new Set(systemSets.map(machine => machine.dispenserModel).filter(Boolean))]} />}
                 <div hidden={profileTab !== 'equipment'}>

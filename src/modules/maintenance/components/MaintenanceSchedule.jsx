@@ -260,7 +260,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
                   <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.maintained.length === 0 ? 'Chưa có' : group.maintained.map(set => <div key={set.setCode}>✓ {set.nppName} — {formatDateVN(set.lastMaintenanceDate)}</div>)}</div>
                 </details>
                 <details onClick={event => event.stopPropagation()} style={{ marginTop: '6px', fontSize: '0.75rem' }}>
-                  <summary style={{ cursor: 'pointer', color: '#fb7185', fontWeight: '700' }}>Bộ máy cần đi bảo trì ({group.pending.length})</summary>
+                  <summary style={{ cursor: 'pointer', color: '#fb7185', fontWeight: '700' }}>NPP cần đi bảo trì ({group.pending.length})</summary>
                   <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.pending.length === 0 ? 'Đã hoàn thành khu vực' : group.pending.map(set => <div key={set.setCode}>• {set.nppName} [{displayEquipmentCode(set)}]</div>)}</div>
                 </details>
               </div>

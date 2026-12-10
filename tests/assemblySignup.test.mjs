@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignedSetsForNpp, assertAdditionalSetConfirmed } from '../src/modules/equipment/lib/assemblyGuard.js';
+import { assignedSetsForNpp, assertInstallationPointAvailable } from '../src/modules/equipment/lib/assemblyGuard.js';
 import { registerEmailAccount } from '../src/shared/security/authEmailFlows.js';
 import { getAuthErrorMessage } from '../src/shared/security/authFeedback.js';
 
-test('assembly requires explicit confirmation only when the selected NPP already has sets', () => {
-  const sets = [{ nppId: 'NPP-1', setCode: 'SET-001' }, { npp_id: 'NPP-1', set_code: 'SET-002' }];
-  assert.equal(assignedSetsForNpp(sets, 'NPP-1').length, 2);
-  assert.throws(() => assertAdditionalSetConfirmed(sets, 'NPP-1', false), /SET-001, SET-002/);
-  assert.doesNotThrow(() => assertAdditionalSetConfirmed(sets, 'NPP-1', true));
-  assert.doesNotThrow(() => assertAdditionalSetConfirmed(sets, 'NPP-2', false));
-  assert.deepEqual(assignedSetsForNpp([{ nppId: '' }], ''), []);
+test('an installed or maintained set occupies its point until it leaves', () => {
+  const sets = [
+    { nppId: 'NPP-1', setCode: 'SET-001', status: 'DA_LAP_DAT' },
+    { npp_id: 'NPP-2', set_code: 'SET-002', status: 'BAO_THUONG_BAO_TRI' },
+    { nppId: 'NPP-3', setCode: 'SET-003', status: 'DA_THU_HOI' },
+    { nppId: 'NPP-3', setCode: 'SET-004', status: 'TRONG_KHO' },
+  ];
+  assert.throws(() => assertInstallationPointAvailable(sets, 'NPP-1'), /đã có bộ máy/);
+  assert.throws(() => assertInstallationPointAvailable(sets, 'NPP-2'), /đã có bộ máy/);
+  assert.doesNotThrow(() => assertInstallationPointAvailable(sets, 'NPP-1', 'SET-001'));
+  assert.doesNotThrow(() => assertInstallationPointAvailable(sets, 'NPP-3'));
+  assert.deepEqual(assignedSetsForNpp(sets, ''), []);
 });
 
 test('signup bounds waiting without retrying or claiming an uncertain request succeeded', async () => {

@@ -1,4 +1,5 @@
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
+import { machineLocation, WAREHOUSE_LABELS } from '../lib/machineLifecycle.js';
 import { EmptyState } from '../../../shared/components/DataState.jsx';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Edit3, Trash2, Camera, Image as ImageIcon, Eye } from 'lucide-react';
@@ -12,7 +13,16 @@ function SwipeableAssetCard({ children, onSwipeRight, onSwipeLeft, disabled }) {
   return <div {...bind()} className="mobile-card swipeable-card">{children}</div>;
 }
 
-export default function AssetInventoryTables({ onResetFilters, activeSubTab, computers, dispensers, filteredSets, getAssignedInfo, getPaginatedList, getSetPhotos, handleDeleteDevice, handleDeleteSet, handleOpenEditDevice, handleOpenEditSet, incompleteSystemSets, looseInventoryGroups, mixers, printers, renderDeviceFilterBar, renderIssuedSerial, renderPaginationBar, setSelectedPhotoViewer, setSelectedSetDetails, sortedComputers, sortedDispensers, sortedMixers, sortedPrinters, stockBundleSummary, stockSets, hasNextPage = false, loadNextPage, onRequestRepair, canCreateRepair = false }) {
+function AssetLocation({ set, point }) {
+  return <>
+    {point?.pointType === 'C2' && set.status !== 'TRONG_KHO' && set.status !== 'DA_THU_HOI' && <span className="point-type-badge point-type-c2">C2</span>}
+    <strong>{machineLocation(set, point)}</strong>
+    {set.warehouseState && <div className="resource-muted">{WAREHOUSE_LABELS[set.warehouseState]}</div>}
+  </>;
+}
+
+export default function AssetInventoryTables({ onResetFilters, activeSubTab, computers, dispensers, filteredSets, points = [], getAssignedInfo, getPaginatedList, getSetPhotos, handleDeleteDevice, handleDeleteSet, handleOpenEditDevice, handleOpenEditSet, incompleteSystemSets, looseInventoryGroups, mixers, printers, renderDeviceFilterBar, renderIssuedSerial, renderPaginationBar, setSelectedPhotoViewer, setSelectedSetDetails, sortedComputers, sortedDispensers, sortedMixers, sortedPrinters, stockBundleSummary, stockSets, hasNextPage = false, loadNextPage, onRequestRepair, canCreateRepair = false }) {
+  const pointById = useMemo(() => new Map(points.map(point => [point.id, point])), [points]);
   const computerById = useMemo(() => new Map((computers || []).map(computer => [computer.id, computer])), [computers]);
   const printerById = useMemo(() => new Map((printers || []).map(printer => [printer.id, printer])), [printers]);
   const printerBySerial = useMemo(() => {
@@ -73,7 +83,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                 <tr>
                   <th>Mã Bộ Máy</th>
                   <th style={{ minWidth: '130px' }}>Ảnh Hiện Trường</th>
-                  <th>Nhà Phân Phối</th>
+                  <th>Vị trí hiện tại</th>
                   <th>Máy Chiết (Seri)</th>
                   <th>Máy Lắc (Seri)</th>
                   <th>Máy Tính (Cấu hình)</th>
@@ -126,7 +136,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                                     isOpen: true,
                                     photos: photos,
                                     activeIndex: imgIdx,
-                                    title: `Ảnh ${imgIdx + 1}/${photos.length} - Bộ Máy [${displayEquipmentCode(set)}] (${set.nppName || 'Kho Tổng'})`
+                                    title: `Ảnh ${imgIdx + 1}/${photos.length} - Bộ Máy [${displayEquipmentCode(set)}] (${machineLocation(set, pointById.get(set.nppId))})`
                                   })}
                                   style={{
                                     width: '42px',
@@ -156,7 +166,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                                   isOpen: true,
                                   photos: photos,
                                   activeIndex: 0,
-                                  title: `Bộ Máy [${displayEquipmentCode(set)}] (${set.nppName || 'Kho Tổng'})`
+                                  title: `Bộ Máy [${displayEquipmentCode(set)}] (${machineLocation(set, pointById.get(set.nppId))})`
                                 })}
                                 className="badge badge-info"
                                 style={{ cursor: 'pointer', fontSize: '0.7rem', padding: '3px 6px', border: 'none' }}
@@ -171,7 +181,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                           </div>
                         )}
                       </td>
-                      <td style={{ fontWeight: '600' }}>{set.nppName || 'Kho Tổng Trung Tâm'}</td>
+                      <td><AssetLocation set={set} point={pointById.get(set.nppId)} /></td>
                       <td>
                         <div style={{ fontWeight: '600' }}>{set.dispenserModel}</div>
                         {missingDispenserInfo.length > 0 ? (
@@ -275,7 +285,7 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
                   <div className="mobile-card-header">
                     <div>
                       <span className="mobile-card-title" style={{ color: 'var(--accent-cyan)' }}>{displayEquipmentCode(set)}</span>
-                      <div className="mobile-card-subtitle">{set.nppName || 'Kho Tổng Trung Tâm'}</div>
+                      <div className="mobile-card-subtitle"><AssetLocation set={set} point={pointById.get(set.nppId)} /></div>
                     </div>
                     <div>
                       {set.status === 'DA_LAP_DAT' && <span className="badge badge-success">🟢 Đã Lắp</span>}

@@ -2,6 +2,7 @@ import { displaySetCode } from '../../equipment/lib/equipmentCodes.js';
 import { colorantDevice, hasColorantLayout, supportsColorantSlots } from '../../equipment/lib/colorantSlots.js';
 import ColorantSlots from '../../equipment/components/ColorantSlots.jsx';
 import { canEditRegion } from '../../../shared/workspace/workspaceFilters.js';
+import { POINT_TYPE_LABELS, pointType } from '../lib/pointTypes.js';
 import { pageWindow } from '../../../shared/data-access/pageWindow.js';
 import { DataLoadingState, EmptyState, InputFeedback } from '../../../shared/components/DataState.jsx';
 import { validatePhone } from '../../../shared/security/sanitize.js';
@@ -26,14 +27,20 @@ import { exportExcel } from '../../../shared/utils/excelExport.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 
-export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, npps, systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
+export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, pointTypeFilter = 'ALL', onPointTypeFilterChange = () => {}, auditLogs, npps, systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
   const { user, can } = useAuth();
   const [searchTerm, setSearchTerm] = useWorkspaceState('npps:search', '');
   useEffect(() => { if (globalSearch) setSearchTerm(globalSearch); }, [globalSearch, setSearchTerm]);
   useWorkspaceScroll('npps');
   const [customCode, setCustomCode] = useState(false);
-  const coverage = React.useMemo(() => nppCoverage(npps, systemSets), [npps, systemSets]);
-  const coverageAssignedIds = React.useMemo(() => new Set(coverage.assigned.map(item => String(item.id))), [coverage.assigned]);
+  const coverage = React.useMemo(() => nppCoverage(npps, systemSets, auditLogs), [npps, systemSets, auditLogs]);
+  const pointCatalog = codeCatalog || npps;
+  const pointsById = React.useMemo(() => new Map(pointCatalog.map(point => [point.id, point])), [pointCatalog]);
+  const coverageIds = React.useMemo(() => ({
+    ASSIGNED: new Set(coverage.assigned.map(item => String(item.id))),
+    UNASSIGNED: new Set(coverage.unassigned.map(item => String(item.id))),
+    WITHDRAWN: new Set(coverage.withdrawn.map(item => String(item.id))),
+  }), [coverage]);
   const [statusFilter, setStatusFilter] = useWorkspaceState('npps:status', 'ALL');
   const defaultBrand = workspaceBrand === 'Natos' ? 'Natos' : 'Nasun';
   const [selectedNpp, setSelectedNpp] = useState(null);
@@ -74,7 +81,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
     { key: 'province', label: 'Tỉnh Thành' }, { key: 'address', label: 'Địa Chỉ' }, { key: 'status', label: 'Trạng Thái' }
   ], 'Nha_Phan_Phoi', 'NPP');
 
-  const filterSignature = [coverageFilter,searchTerm,statusFilter,provinceFilter,ownerFilter,dateFrom,dateTo].join('|');
+  const filterSignature = [coverageFilter,pointTypeFilter,searchTerm,statusFilter,provinceFilter,ownerFilter,dateFrom,dateTo].join('|');
   const previousFilters = React.useRef(filterSignature);
   useEffect(() => { if (previousFilters.current !== filterSignature) { previousFilters.current = filterSignature; setCurrentPage(1); } }, [filterSignature, setCurrentPage]);
 
@@ -103,13 +110,14 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
   });
 
   const filteredNpps = React.useMemo(() => npps.filter(npp => {
-    const found = matchesSearch(searchTerm, [npp.name,npp.code,npp.id,npp.phone,npp.address,npp.salesperson,npp.province,npp.region,npp.contactPerson]);
+    const parent = pointsById.get(npp.parentNppId);
+    const found = matchesSearch(searchTerm, [npp.name,npp.code,npp.id,npp.phone,npp.address,npp.salesperson,npp.province,npp.region,npp.contactPerson,parent?.name,parent?.code]);
     const owners = systemSetsReady ? (setsByNppId.get(String(npp.id)) || []).map(machine => machine.technician) : [];
     const matchesExtra = (provinceFilter === 'ALL' || npp.province === provinceFilter) && (!systemSetsReady || ownerFilter === 'ALL' || owners.includes(ownerFilter)) && matchesDateRange(npp.createdAt,dateFrom,dateTo);
     const matchesStatus = statusFilter === 'ALL' || npp.status === statusFilter;
-    const isAssigned = coverageAssignedIds.has(String(npp.id));
-    return found && matchesExtra && matchesStatus && (!systemSetsReady || coverageFilter === 'ALL' || (coverageFilter === 'ASSIGNED' ? isAssigned : !isAssigned));
-  }), [npps, setsByNppId, systemSetsReady, searchTerm, provinceFilter, ownerFilter, dateFrom, dateTo, statusFilter, coverageFilter, coverageAssignedIds]);
+    return found && matchesExtra && matchesStatus && (pointTypeFilter === 'ALL' || pointType(npp) === pointTypeFilter)
+      && (coverageFilter === 'ALL' || (systemSetsReady && coverageIds[coverageFilter]?.has(String(npp.id))));
+  }), [npps, setsByNppId, pointsById, systemSetsReady, searchTerm, provinceFilter, ownerFilter, dateFrom, dateTo, statusFilter, coverageFilter, coverageIds, pointTypeFilter]);
 
   const nppPage = pageWindow(filteredNpps.length, currentPage, pageSize);
 
@@ -129,6 +137,8 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
     setFormData({
       code: nextNppCode(defaultRegion, codeCatalog || npps),
       name: '',
+      pointType: 'NPP',
+      parentNppId: '',
       phone: '',
       brand: defaultBrand,
       region: defaultRegion,
@@ -159,6 +169,8 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
     setFormData({
       code: validateNppCode(npp.code || npp.id, npp.region) ? npp.code || npp.id : nextNppCode(npp.region, codeCatalog || npps),
       name: npp.name || '',
+      pointType: npp.pointType || 'NPP',
+      parentNppId: npp.parentNppId || '',
       phone: npp.phone || '',
       brand: npp.brand || 'Nasun',
       region: npp.region || 'Miền Bắc',
@@ -271,8 +283,9 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
   const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (isSaving) return;
-    if (!formData.name || !formData.phone) {
-      alert('Vui lòng nhập tên NPP và Số điện thoại!');
+    const isC2 = formData.pointType === 'C2';
+    if (!formData.phone || (isC2 ? !formData.parentNppId : !formData.name.trim())) {
+      alert(isC2 ? 'Vui lòng chọn NPP chủ quản và nhập số điện thoại.' : 'Vui lòng nhập tên NPP và số điện thoại.');
       return;
     }
 
@@ -291,6 +304,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
     try {
     const result = await onAddNpp({
       ...formData,
+      name: isC2 ? [formData.contactPerson, formData.address].map(value => value.trim()).filter(Boolean).join(' · ') || 'Điểm C2' : formData.name.trim(),
       id: newId,
       previewCode: formData.code,
       code: customCode ? formData.code.trim() : (isSupabaseConfigured ? null : nextNppCode(formData.region, codeCatalog || npps)),
@@ -311,6 +325,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editingNpp || isSaving) return;
+    if (formData.pointType === 'C2' && !formData.parentNppId) { setSaveNotice('Chọn NPP chủ quản cho C2.'); return; }
 
     if (!isRegionAllowed(formData.region)) {
       alert(`Bạn không có quyền chuyển đổi NPP sang khu vực ${formData.region}!`);
@@ -330,6 +345,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
       const result = await onEditNpp({
         ...editingNpp,
         ...formData,
+        name: formData.pointType === 'C2' ? [formData.contactPerson, formData.address].map(value => value.trim()).filter(Boolean).join(' · ') || 'Điểm C2' : formData.name.trim(),
         code: customCode ? formData.code.trim() : editingNpp.region !== formData.region ? (isSupabaseConfigured ? null : nextNppCode(formData.region, codeCatalog || npps)) : (editingNpp.storedCode || null),
         googleMapsUrl: mapsUrl
       });
@@ -363,13 +379,13 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
       {!systemSetsReady && <p role="status" className="resource-muted">Danh sách NPP đã tải; thông tin bộ máy liên kết đang được đồng bộ.</p>}
       {loading && npps.length === 0 && <DataLoadingState label="Đang tải danh sách NPP…" />}
       {loadError && <div role="alert" className="resource-error">{loadError}<button className="btn btn-secondary" disabled={loading} onClick={onReload}>Thử tải lại</button></div>}
-      {!loading && !loadError && filteredNpps.length === 0 && <EmptyState title="Chưa có NPP phù hợp" description="Bỏ bộ lọc hoặc chọn Thêm NPP để tạo nhà phân phối trong miền được phân công." onAction={() => { setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); onCoverageFilterChange('ALL'); }} />}
+      {!loading && !loadError && filteredNpps.length === 0 && <EmptyState title="Chưa có NPP phù hợp" description="Bỏ bộ lọc hoặc chọn Thêm NPP để tạo nhà phân phối trong miền được phân công." onAction={() => { setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); onCoverageFilterChange('ALL'); onPointTypeFilterChange('ALL'); }} />}
       {saveNotice && <div role="status" className="glass-panel" style={{ padding: '12px' }}>{saveNotice}</div>}
       <div className="npp-qr-toolbar">{can('qr:scan') && <button type="button" className="btn btn-secondary" style={{ minHeight: 48 }} onClick={onOpenQrScan}><Camera size={17}/> Quét QR</button>}{qrLookupTarget && <span role="status">Đang xem kết quả quét · bộ máy {qrLookupTarget.highlightedSetCode || 'chưa chọn'}</span>}</div>
       
-      <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã, tên NPP, điện thoại…" count={filteredNpps.length} fields={[{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions(npps.map(item=>item.province))},{key:'owner',label:'Kỹ thuật viên phụ trách bộ máy',value:ownerFilter,onChange:setOwnerFilter,options:uniqueOptions(systemSets.map(item=>item.technician))},{key:'status',label:'Trạng thái',value:statusFilter,onChange:setStatusFilter,options:uniqueOptions(['Đang hợp tác','Đã ngưng hợp tác'])},{key:'from',label:'Ngày tạo NPP · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày tạo NPP · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} onReset={() => { onCoverageFilterChange('ALL'); setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} actions={<><details className="filter-more-actions"><summary>Thao tác khác</summary><div><button className="btn btn-secondary" onClick={onOpenImportModal}>Nhập Excel</button><button className="btn btn-secondary" onClick={exportNpps}>Xuất Excel</button></div></details><button className="btn btn-primary" onClick={handleOpenAdd}>Thêm NPP</button></>}/>
+      <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã, tên NPP, điện thoại…" count={filteredNpps.length} fields={[{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions(npps.map(item=>item.province))},{key:'owner',label:'Kỹ thuật viên phụ trách bộ máy',value:ownerFilter,onChange:setOwnerFilter,options:uniqueOptions(systemSets.map(item=>item.technician))},{key:'status',label:'Trạng thái',value:statusFilter,onChange:setStatusFilter,options:uniqueOptions(['Đang hợp tác','Đã ngưng hợp tác'])},{key:'from',label:'Ngày tạo NPP · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày tạo NPP · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} onReset={() => { onCoverageFilterChange('ALL'); onPointTypeFilterChange('ALL'); setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} actions={<><details className="filter-more-actions"><summary>Thao tác khác</summary><div><button className="btn btn-secondary" onClick={onOpenImportModal}>Nhập Excel</button><button className="btn btn-secondary" onClick={exportNpps}>Xuất Excel</button></div></details><button className="btn btn-primary" onClick={handleOpenAdd}>Thêm NPP</button></>}/>
 
-      <p className="npp-coverage-summary">{systemSetsReady ? `${coverage.assigned.length} NPP đã ghép · ${coverage.unassigned.length} NPP chưa ghép` : 'Đang tải thống kê bộ máy liên kết…'}</p>
+      <p className="npp-coverage-summary">{systemSetsReady ? `${coverage.assigned.length} đã ghép · ${coverage.unassigned.length} chưa ghép · ${coverage.withdrawn.length} đã thu hồi` : 'Đang tải thống kê bộ máy liên kết…'}</p>
       {/* NPP Cards Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
         {filteredNpps
@@ -381,8 +397,9 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
             const device = colorantDevice(machine, slotDispensers);
             return device && supportsColorantSlots(device.model) && !hasColorantLayout(device.colorantSlots);
           });
-          const isWithdrawn = linkedSets.length > 0 && linkedSets.every(set => set.status === 'DA_THU_HOI');
+          const isWithdrawn = systemSetsReady && coverageIds.WITHDRAWN.has(String(npp.id));
           const isInactive = String(npp.status || '').toLowerCase().includes('ngưng') || isWithdrawn;
+          const parent = pointsById.get(npp.parentNppId);
           return (
             <div key={npp.id} className={`glass-panel glass-panel-hover${isInactive ? ' npp-card-withdrawn' : ''}`} style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', border: isInactive ? '2px solid rgba(239,68,68,0.75)' : undefined, background: isInactive ? 'linear-gradient(135deg, rgba(127,29,29,0.32), rgba(15,23,42,0.95))' : undefined, boxShadow: isInactive ? '0 0 0 1px rgba(239,68,68,0.18), 0 10px 26px rgba(127,29,29,0.22)' : undefined }}>
               <div>
@@ -434,15 +451,18 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                 </div>
 
                 <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px' }}>
-                  {npp.name}
+                  <span className={`point-type-badge point-type-${pointType(npp).toLowerCase()}`}>{POINT_TYPE_LABELS[pointType(npp)]}</span>{npp.name}
                   {missingNppFields(npp).length>0 && <small className="repair-missing-fields">⚠ Cần bổ sung: {missingNppFields(npp).join(' · ')}</small>}
                 </h3>
 
                 {hasMissingLayout && <div className="colorant-notice">⚠ Máy chưa có sơ đồ ống màu</div>}
 
+                {pointType(npp) === 'C2' && <div className="npp-card-parent">
+                  <strong>NPP chủ quản</strong> · {parent ? `${parent.name} (${parent.code || parent.id})` : 'Chưa xác định'}
+                </div>}
                 {isInactive && (
                   <div style={{ padding: '8px 10px', marginBottom: '10px', borderRadius: '7px', background: 'rgba(239,68,68,0.16)', border: '1px solid rgba(239,68,68,0.4)', color: '#fecaca', fontSize: '0.76rem', fontWeight: '700' }}>
-                    ⚠️ NPP đã ngưng hợp tác — bộ máy liên kết đã được tự động thu hồi về Kho Tổng Trung Tâm.
+                    {isWithdrawn ? 'Điểm đã thu hồi và hiện không còn bộ máy.' : 'Điểm đã ngưng hợp tác.'}
                   </div>
                 )}
 
@@ -540,7 +560,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
             <div className="modal-content" style={{ maxWidth: '680px' }}>
               <div className="modal-header">
                 <h3 style={{ fontWeight: '800' }}>
-                  {editingNpp ? `Chỉnh Sửa Thông Tin NPP [${editingNpp.code || editingNpp.id}]` : 'Thêm Nhà Phân Phối (NPP) Mới'}
+                  {editingNpp ? `Chỉnh sửa điểm [${editingNpp.code || editingNpp.id}]` : 'Thêm NPP hoặc C2'}
                 </h3>
                 <button className="btn btn-secondary btn-sm" onClick={() => { setShowAddModal(false); setEditingNpp(null); }}>✕</button>
               </div>
@@ -550,17 +570,27 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                   
                   {/* PRIMARY EDIT FIELDS - TOP OF FORM */}
                   <div className="responsive-form-grid">
-                    <div className="form-group">
-                      <label className="form-label">🏢 Tên Nhà Phân Phối *</label>
+                    <label className="form-group">Loại điểm
+                      <select className={`form-select point-type-select point-type-${(formData.pointType || 'NPP').toLowerCase()}`} value={formData.pointType || 'NPP'} onChange={e => setFormData({ ...formData, pointType: e.target.value, parentNppId: '' })}>
+                        {Object.entries(POINT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    {formData.pointType === 'C2' ? <label className="form-group">NPP chủ quản
+                      <select className="form-select" required value={formData.parentNppId || ''} onChange={e => setFormData({ ...formData, parentNppId: e.target.value })}>
+                        <option value="">Chọn NPP chủ quản</option>
+                        {(codeCatalog || npps).filter(item => pointType(item) === 'NPP' && item.id !== editingNpp?.id).map(item => <option key={item.id} value={item.id}>{item.code || item.id} · {item.name}</option>)}
+                      </select>
+                    </label> : <div className="form-group">
+                      <label className="form-label">{formData.pointType === 'DEALER' ? 'Tên đại lý *' : 'Tên NPP *'}</label>
                       <input 
                         type="text" 
                         className="form-input" 
                         required 
-                        placeholder="Nhập tên NPP / Đại lý..." 
+                        placeholder={formData.pointType === 'DEALER' ? 'Nhập tên đại lý' : 'Nhập tên NPP'}
                         value={formData.name} 
                         onChange={e => setFormData({ ...formData, name: e.target.value })} 
                       />
-                    </div>
+                    </div>}
                     <div className="form-group">
                       <label className="form-label">📞 Số Điện Thoại *</label>
                       <input type="text" className="form-input" required placeholder="09xx xxx xxx" aria-describedby="npp-phone-feedback" aria-invalid={!!formData.phone && !validatePhone(formData.phone).valid} value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} /><InputFeedback id="npp-phone-feedback" message={formData.phone ? validatePhone(formData.phone).error : null} />
@@ -569,7 +599,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
 
                   <div className="responsive-form-grid">
                     <div className="form-group">
-                      <label className="form-label">👤 Người Liên Hệ / Chủ Đại Lý</label>
+                      <label className="form-label">👤 Người liên hệ</label>
                       <input type="text" className="form-input" placeholder="Tên người đại diện..." value={formData.contactPerson} onChange={e => setFormData({ ...formData, contactPerson: e.target.value })} />
                     </div>
                     <div className="form-group">
@@ -726,7 +756,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
             <div className="modal-content" style={{ maxWidth: '800px' }}>
               <div className="modal-header">
                 <div>
-                  <span className="badge badge-info">{selectedNpp.code || selectedNpp.id}</span>
+                  <span className={`point-type-badge point-type-${pointType(selectedNpp).toLowerCase()}`}>{POINT_TYPE_LABELS[pointType(selectedNpp)]}</span><span className="badge badge-info">{selectedNpp.code || selectedNpp.id}</span>
                   <h3 style={{ fontWeight: '800', marginTop: '4px' }}>{selectedNpp.name}</h3>
                 </div>
                 <button className="btn btn-secondary btn-sm" onClick={() => setSelectedNpp(null)}>✕</button>
@@ -736,6 +766,9 @@ export default function NppManagement({ workspaceBrand = 'ALL', codeCatalog, slo
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px', background: 'var(--bg-main)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <div><strong>Hãng:</strong> <span className="badge badge-purple" style={{ fontSize: '0.8rem' }}>{selectedNpp.brand || 'Nasun'}</span></div>
                   <div><strong>Khu Vực:</strong> {selectedNpp.region} ({selectedNpp.province})</div>
+                  {selectedNpp.pointType === 'C2'
+                    ? <div><strong>NPP chủ quản</strong> · {(codeCatalog || npps).find(point => point.id === selectedNpp.parentNppId)?.name || 'Chưa tải hồ sơ'}</div>
+                    : pointType(selectedNpp) === 'NPP' && <div><strong>C2 trực thuộc</strong> · {(codeCatalog || npps).filter(point => point.parentNppId === selectedNpp.id).map(point => `${point.code || point.id} · ${point.name}`).join(' / ') || 'Chưa có'}</div>}
                   <div style={{ gridColumn: 'span 2' }}><strong>SĐT Liên Hệ:</strong> <a href={`tel:${String(selectedNpp.phone || '').replace(/[^+\d]/g, '')}`}>{selectedNpp.phone}</a> ({selectedNpp.contactPerson || 'Đại diện'})</div>
                   {selectedNpp.salesperson && (
                     <div style={{ gridColumn: 'span 2' }}>

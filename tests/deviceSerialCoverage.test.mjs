@@ -26,10 +26,11 @@ test('stabilizer state has only the requested choice labels and warns for missin
   assert.equal(isStabilizerMissing(STABILIZER_NPP), false);
 });
 
-test('coverage counts distributors once and treats withdrawn or warehouse sets as unassigned', () => {
-  const npps = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+test('coverage separates withdrawn points from unassigned points, including prior withdrawals after reinstallation', () => {
+  const npps = [{ id: 'A' }, { id: 'B' }, { id: 'C' }, { id: 'D' }];
   const sets = [{ nppId: 'A', status: 'DA_LAP_DAT' }, { nppId: 'A', status: 'BAO_THUONG_BAO_TRI' }, { nppId: 'B', status: 'DA_THU_HOI' }, { nppId: 'C', status: 'TRONG_KHO' }];
-  const result = nppCoverage(npps, sets);
+  const result = nppCoverage(npps, sets, [{ type: 'THU HỒI', nppId: 'D' }, { type: 'THU HỒI', nppId: 'A' }]);
   assert.deepEqual(result.assigned.map(npp => npp.id), ['A']);
-  assert.deepEqual(result.unassigned.map(npp => npp.id), ['B', 'C']);
+  assert.deepEqual(result.unassigned.map(npp => npp.id), ['C']);
+  assert.deepEqual(result.withdrawn.map(npp => npp.id), ['B', 'D']);
 });
