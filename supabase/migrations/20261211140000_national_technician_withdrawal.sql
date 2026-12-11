@@ -50,11 +50,11 @@ $$;
 
 DO $migration$
 DECLARE
-  field_fn text := pg_get_functiondef('public.execute_field_command(jsonb)'::regprocedure);
-  workflow_fn text := pg_get_functiondef('public.execute_equipment_workflow(text,text,jsonb)'::regprocedure);
-  lifecycle_fn text := pg_get_functiondef('public.guard_machine_lifecycle()'::regprocedure);
-  region_fn text := pg_get_functiondef('public.guard_technician_region_write()'::regprocedure);
-  audit_fn text := pg_get_functiondef('public.create_audit_log(jsonb)'::regprocedure);
+  field_fn text := replace(pg_get_functiondef('public.execute_field_command(jsonb)'::regprocedure), E'\r\n', E'\n');
+  workflow_fn text := replace(pg_get_functiondef('public.execute_equipment_workflow(text,text,jsonb)'::regprocedure), E'\r\n', E'\n');
+  lifecycle_fn text := replace(pg_get_functiondef('public.guard_machine_lifecycle()'::regprocedure), E'\r\n', E'\n');
+  region_fn text := replace(pg_get_functiondef('public.guard_technician_region_write()'::regprocedure), E'\r\n', E'\n');
+  audit_fn text := replace(pg_get_functiondef('public.create_audit_log(jsonb)'::regprocedure), E'\r\n', E'\n');
   field_call constant text := '  checked_result:=public.execute_equipment_workflow';
   field_exception constant text := '(kind = ''WITHDRAW'' AND public.get_my_role() = ''technician'' AND COALESCE(body->>''isDistributorClosure'',''false'') = ''false'')';
   scoped_workflow constant text := '(current_user <> ''authenticated'' AND p_workflow = ''WITHDRAW'' AND NOT v_is_closure AND nasun_internal.has_withdrawal_scope(v_set_code))';
@@ -80,6 +80,9 @@ BEGIN
     field_fn := replace(field_fn,
       E'SELECT region INTO source_region FROM public.distributors WHERE id=machine.npp_id;\n   IF NOT COALESCE(public.can_access_region(source_region),false)',
       E'SELECT region INTO source_region FROM public.distributors WHERE id=machine.npp_id;\n   IF NOT ' || field_exception || ' AND NOT COALESCE(public.can_access_region(source_region),false)');
+    IF position('IF NOT ' || field_exception || ' AND NOT COALESCE(public.can_access_region(source_region),false)' IN field_fn) = 0 THEN
+      RAISE EXCEPTION 'WITHDRAWAL_SOURCE_REGION_MISMATCH';
+    END IF;
     field_fn := replace(field_fn, field_call, '  IF ' || field_exception || $ctx$ THEN
     INSERT INTO nasun_internal.withdrawal_scope VALUES (pg_current_xact_id(), v_actor, entity);
   END IF;
