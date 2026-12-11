@@ -808,7 +808,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     count: `${regionCounts[value] || 0} ${countCategory === 'comboSets' ? 'bộ' : 'thiết bị'}`,
   }));
   const resetFilters = () => {
-    setSearchTerm(''); setModelFilter('ALL'); setQuickFilter('ALL');
+    setSearchTerm(''); setModelFilter('ALL');
     setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo('');
     setPositionFilter('ALL'); setDeviceSort('DEFAULT');
   };
