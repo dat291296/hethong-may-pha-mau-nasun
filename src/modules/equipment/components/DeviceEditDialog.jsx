@@ -89,6 +89,7 @@ export default function DeviceEditDialog({ canSetWarehouse, closeDeviceEditor, d
                       <label className="form-label">🛠️ Tình Trạng Kỹ Thuật</label>
                       <select className="form-select" value={editFormData.status || 'Đang chạy tốt'} onChange={e => setEditFormData({ ...editFormData, status: e.target.value })}>
                         <option value="Mới 100%">Mới 100%</option>
+                        {editingDevice.category !== 'computer' && <option value="Đã qua sử dụng">Đã qua sử dụng</option>}
                         <option value="Đang chạy tốt">Đang chạy tốt</option>
                         {editingDevice.category === 'computer' && (
                           <>

@@ -1,3 +1,5 @@
+import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
+import { isSoldMachine } from '../../equipment/lib/assetOwnership.js';
 import { WORKSPACE_REGIONS } from '../../../shared/workspace/regionalWorkspace.js';
 import { hasInstalledPoint } from '../../equipment/lib/machineLifecycle.js';
 import './nppNetwork.css';
@@ -423,6 +425,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
           .map((npp) => {
           const linkedSets = systemSetsReady ? setsByNppId.get(String(npp.id)) || [] : [];
           const assignedSets = systemSetsReady ? linkedSets.filter(set => !['DA_THU_HOI', 'TRONG_KHO'].includes(set.status)) : [];
+          const soldCount = linkedSets.filter(isSoldMachine).length;
           const hasMissingLayout = slotDispensers && assignedSets.some(machine => {
             const device = colorantDevice(machine, slotDispensers);
             return device && supportsColorantSlots(device.model) && !hasColorantLayout(device.colorantSlots);
@@ -482,6 +485,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
 
                 <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px' }}>
                   <span className={`point-type-badge point-type-${pointType(npp).toLowerCase()}`}>{POINT_TYPE_LABELS[pointType(npp)]}</span>{npp.name}
+                  {soldCount > 0 && <span className="badge badge-info" style={{ marginInlineStart: 8 }}>Đã mua {soldCount} bộ</span>}
                   {missingNppFields(npp).length>0 && <small className="repair-missing-fields">⚠ Cần bổ sung: {missingNppFields(npp).join(' · ')}</small>}
                 </h3>
 
@@ -825,13 +829,13 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
                 <div style={{ marginBottom: '24px' }}>
                   <h4 style={{ fontSize: '1rem', fontWeight: '800', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Layers size={18} style={{ color: 'var(--accent-blue)' }} />
-                    Bộ Máy Pha Màu Liên Kết / Lịch Sử ({selectedNppSets.length} bộ)
+                    Bộ Máy Pha Màu Liên Kết / Lịch Sử ({selectedNppSets.filter(set => !isSoldMachine(set)).length} bộ)
                   </h4>
-                  {selectedNppSets.length === 0 ? (
+                  {!selectedNppSets.some(set => !isSoldMachine(set)) ? (
                     <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Chưa có bộ máy pha màu nào được gán cho NPP này.</p>
                   ) : (
                     <div style={{ display: 'grid', gap: '10px' }}>
-                      {selectedNppSets.map(set => (
+                      {selectedNppSets.filter(set => !isSoldMachine(set)).map(set => (
                         <div key={set.setCode || set.id} style={{ padding: '12px', background: 'var(--bg-main)', border: set.setCode === qrLookupTarget?.highlightedSetCode ? '2px solid var(--accent-cyan)' : '1px solid var(--border-color)', borderRadius: '8px', fontSize: '0.85rem' }}>
                           <div style={{ fontWeight: '700', color: 'var(--accent-cyan)' }}>Mã bộ: {displaySetCode(set)}</div>
                           <div>{[['Máy chiết', set.dispenserModel, set.dispenserSerial], ['Máy lắc', set.mixerModel, set.mixerSerial], ['Máy tính', set.computerType, set.computerSerial || set.pcSerial], ['Máy in', set.printerModel, set.printerSerial]].map(([label, model, serial]) => { const device = devicesBySerial.get(String(serial || '').toLocaleLowerCase('vi'))?.[0]; return <span key={label} style={{ display: 'block' }}>{label}: {model || '—'} · {serial || 'Chưa gán'} · {device?.status || 'Chưa có trạng thái thiết bị'}</span>; })}</div>
@@ -845,6 +849,14 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
                       ))}
                     </div>
                   )}
+                  {selectedNppSets.some(isSoldMachine) && <section style={{ marginTop: 16 }} aria-label="Máy đã mua">
+                    <h4>Máy đã mua · Bảo dưỡng</h4>
+                    {selectedNppSets.filter(isSoldMachine).map(set => (
+                      <button key={set.setCode} type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenMachineProfile?.(set)}>
+                        Bảo dưỡng · {displayEquipmentCode(set)}
+                      </button>
+                    ))}
+                  </section>}
                 </div>
 
                 {/* Photo Gallery */}

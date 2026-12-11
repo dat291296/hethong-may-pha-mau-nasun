@@ -44,14 +44,14 @@ export function filterAssetSets(sets, distributors, repairIndex, filters, today)
   }).sort((a, b) => naturalAssetOrder(a, b, 'setCode'));
 }
 
-export function filterAssetDevices(list, search, status, sort) {
+export function filterAssetDevices(list, search, status, sort, searchContext = () => []) {
   return list.filter(item => {
     const flags = { ALL: true, NEW: Boolean(item.isNew || item.status === 'Mới 100%'),
       UPDATED: Boolean(item.isUpdated || item.updatedAt), ASSIGNED: Boolean(item.isAssigned || item.setCode),
       FREE: !item.isAssigned && !item.setCode, DOI_TRA_MOI: item.status === 'Đã đổi trả máy mới',
       DOI_TRA_CU: ['Đổi trả máy cũ', 'Đã đổi trả máy cũ'].includes(item.status) };
     return (Object.hasOwn(flags, status) ? flags[status] : item.status === status)
-      && matchesSearch(search, [displayEquipmentCode(item), item.id, item.model, item.serial, item.type, item.specs, item.os, item.setCode]);
+      && matchesSearch(search, [displayEquipmentCode(item), item.id, item.model, item.serial, item.type, item.specs, item.os, item.setCode, ...searchContext(item)]);
   }).sort((a, b) => {
     if (sort === 'NEWEST') {
       const difference = Date.parse(b.updatedAt || b.createdAt || '') - Date.parse(a.updatedAt || a.createdAt || '');

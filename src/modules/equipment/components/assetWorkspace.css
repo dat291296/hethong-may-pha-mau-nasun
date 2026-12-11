@@ -1,0 +1,46 @@
+.asset-merged-toolbar {
+  padding: clamp(12px, 2vw, 20px);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.asset-merged-toolbar .workspace-filter-bar { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.asset-ownership-switch { padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
+.asset-merged-toolbar .filter-quick, .asset-merged-toolbar .filter-search-row { flex-wrap: wrap; }
+.asset-inline-select {
+  display: grid;
+  gap: 3px;
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+.asset-inline-select .form-select { min-height: 44px; width: auto; }
+.asset-merged-toolbar .asset-inventory-actions { justify-content: flex-start; flex-wrap: wrap; }
+.sold-machine-maintenance { padding: clamp(12px, 2vw, 20px); }
+.sold-machine-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.sold-machine-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-main);
+}
+.sold-machine-card-heading, .sold-machine-card dl > div, .sold-machine-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.sold-machine-card dl { margin: 10px 0; }
+.sold-machine-card dl > div { padding: 5px 0; border-top: 1px solid var(--border-color); }
+.sold-machine-card dt { color: var(--text-muted); }
+.sold-machine-card dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sold-machine-pages { justify-content: center; margin-top: 12px; }
+@media (max-width: 600px) {
+  .asset-merged-toolbar .filter-search-row > .filter-search { flex-basis: 100%; min-width: 0; }
+}
