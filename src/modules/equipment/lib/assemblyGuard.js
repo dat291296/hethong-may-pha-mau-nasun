@@ -6,9 +6,3 @@ export function assignedSetsForNpp(sets, nppId, exceptSetCode) {
     && INSTALLED_SET_STATUSES.includes(item.status)
     && (!exceptSetCode || (item.setCode || item.set_code) !== exceptSetCode));
 }
-
-export function assertInstallationPointAvailable(sets, nppId, exceptSetCode) {
-  if (assignedSetsForNpp(sets, nppId, exceptSetCode).length) {
-    throw new Error('Điểm lắp đã có bộ máy. Hãy chọn điểm còn trống hoặc kết thúc lắp đặt của bộ hiện tại trước.');
-  }
-}

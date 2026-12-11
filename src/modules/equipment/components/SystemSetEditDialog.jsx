@@ -7,7 +7,11 @@ import SafePortal from '../../../shared/components/SafePortal.jsx';
 import { PlusCircle, Camera } from 'lucide-react';
 import LazyImage from '../../../shared/components/LazyImage.jsx';
 
-export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm, editSetFormData, editingSet, handleEditSetSubmit, handleRemoveEditSetPhoto, handleUploadEditSetPhotos, isSavingDevice, npps, qcUsers, selectedSetDetails, setDraft, setEditNppSearchTerm, setEditSetFormData, setSaving, setSelectedPhotoViewer }) {
+export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm, editSetFormData, editingSet, handleEditSetSubmit, handleRemoveEditSetPhoto, handleUploadEditSetPhotos, isSavingDevice, npps, salePoints = npps, qcUsers, selectedSetDetails, setDraft, setEditNppSearchTerm, setEditSetFormData, setSaving, setSelectedPhotoViewer }) {
+  const saleAllowed = editingSet?.ownership !== 'CUSTOMER'
+    && (['DA_LAP_DAT', 'BAO_THUONG_BAO_TRI'].includes(editingSet?.status)
+      || (editingSet?.status === 'TRONG_KHO' && (!editingSet.warehouseState || editingSet.warehouseState === 'READY')));
+  const selling = editSetFormData.status === 'DA_BAN';
   return (<>{/* EDIT SYSTEM SET MODAL */}
       {editingSet && (
         <SafePortal>
@@ -114,9 +118,24 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
                         <option value="TRONG_KHO">⚪ Trong Kho</option>
                         <option value="DA_THU_HOI">🔴 Đã Thu Hồi</option>
                         <option value="BAO_THUONG_BAO_TRI">🟡 Đang Bảo Trì</option>
+                        {saleAllowed && <option value="DA_BAN">Đã bán · Chỉ theo dõi bảo dưỡng</option>}
                       </select>
                     </div>
                   </div>
+
+                  {selling && <div className="resource-error" style={{ marginBottom: 12 }}>
+                    <strong className="badge badge-warning">Đã bán</strong>
+                    <p>Lần lưu này ghi nhận bán và chuyển bộ máy sang mục Bảo dưỡng.</p>
+                    <label className="form-group">NPP / C2 đã mua
+                      <select className="form-select" required value={editSetFormData.saleBuyerId || ''}
+                        disabled={Boolean(editingSet.nppId)} onChange={event => setEditSetFormData(previous => ({ ...previous, saleBuyerId: event.target.value }))}>
+                        <option value="">Chọn bên mua</option>
+                        {salePoints.filter(point => point.status === 'Đang hợp tác' && point.pointType !== 'DEALER').map(point =>
+                          <option key={point.id} value={point.id}>{point.name} · {point.region}</option>,
+                        )}
+                      </select>
+                    </label>
+                  </div>}
 
                   <div className="responsive-form-grid">
                     <div className="form-group">
@@ -244,7 +263,7 @@ export default function SystemSetEditDialog({ closeSetEditor, editNppSearchTerm,
                 </div>
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={closeSetEditor}>{selectedSetDetails ? '← Quay lại hồ sơ máy' : 'Hủy Bỏ'}</button>
-                  <button type="submit" className="btn btn-primary" disabled={isSavingDevice}>{isSavingDevice ? 'Đang lưu…' : 'Lưu Thay Đổi'}</button>
+                  <button type="submit" className="btn btn-primary" disabled={isSavingDevice || setSaving}>{isSavingDevice || setSaving ? 'Đang lưu…' : selling ? 'Lưu trạng thái đã bán' : 'Lưu Thay Đổi'}</button>
                 </div>
               </form>
             </div>

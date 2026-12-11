@@ -146,7 +146,9 @@
   padding: 4px 0;
 }
 .warehouse-stock-set-parts li > span:first-child { color: var(--text-muted); }
-.warehouse-stock-set-parts li > strong { margin-inline-start: auto; overflow-wrap: anywhere; }
+.warehouse-stock-set-parts .warehouse-stock-identity { margin-inline-start: auto; }
+.warehouse-stock-identity { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.warehouse-stock-identity > span { color: var(--text-muted); font-size: .75rem; }
 @media (hover: hover) and (pointer: fine) {
   .warehouse-stock-card-title:hover { color: var(--warehouse-accent); }
   .warehouse-stock-card:has(.warehouse-stock-card-title:hover)::before { opacity: .12; }

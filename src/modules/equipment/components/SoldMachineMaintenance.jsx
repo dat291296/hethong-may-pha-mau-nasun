@@ -27,7 +27,7 @@ export default function SoldMachineMaintenance({ machines, points, onMaintenance
               <h4>{points.get(machine.nppId)?.name || machine.nppName || 'Chưa rõ NPP'}</h4>
               <span className="resource-muted">{displayEquipmentCode(machine)}</span>
             </div>
-            <span className={`badge badge-${style}`}>{label}</span>
+            <div className="filter-quick"><span className="badge badge-warning">Đã bán</span><span className={`badge badge-${style}`}>{label}</span></div>
           </div>
           <dl>
             <div><dt>Bảo dưỡng gần nhất</dt><dd>{formatDateVN(machine.lastMaintenanceDate) || '—'}</dd></div>

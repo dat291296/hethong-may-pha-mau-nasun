@@ -1,6 +1,5 @@
 import { isSoldMachine } from '../../equipment/lib/assetOwnership.js';
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
-import { assignedSetsForNpp } from '../../equipment/lib/assemblyGuard.js';
 import { normalizeRegion } from '../../../shared/workspace/regions.js';
 import { canInstallFromWarehouse, warehouseLabel, withdrawalWarehouseOptions, WAREHOUSE_REGIONS } from '../../equipment/lib/machineLifecycle.js';
 import { userErrorMessage } from '../../../shared/security/userError.js';
@@ -74,7 +73,6 @@ export default function WorkflowModal({
   const warehouseOptions = withdrawalWarehouseOptions(user, sourceRegion);
   const warehouseRegion = warehouseOptions.includes(requestedWarehouse) ? requestedWarehouse : sourceRegion;
   const [targetNppId, setTargetNppId] = useState('');
-  const pointIsOccupied = id => assignedSetsForNpp(systemSets, id, selectedSetCode).length > 0;
   const [technician, setTechnician] = useState(user?.name || user?.full_name || '');
   const [handoverDate, setHandoverDate] = useState(new Date().toISOString().split('T')[0]);
   const [reason, setReason] = useState('');
@@ -288,7 +286,7 @@ export default function WorkflowModal({
                   <select className="form-select" required value={targetNppId} onChange={e => setTargetNppId(e.target.value)}>
                     <option value="">-- Chọn NPP bàn giao --</option>
                     {filteredNpps.filter(n => n.status === 'Đang hợp tác' && n.pointType !== 'DEALER').map(n => (
-                      <option key={n.id} value={n.id} disabled={pointIsOccupied(n.id)}>[{n.code || n.id}] {n.pointType === 'C2' && 'C2 · '}{n.name} - Khu vực: {n.region}{pointIsOccupied(n.id) ? ' · Đã có bộ máy' : ''}</option>
+                      <option key={n.id} value={n.id}>[{n.code || n.id}] {n.pointType === 'C2' && 'C2 · '}{n.name} - Khu vực: {n.region}</option>
                     ))}
                   </select>
                 </div>
@@ -434,7 +432,7 @@ export default function WorkflowModal({
                   <select className="form-select" required value={targetNppId} onChange={e => setTargetNppId(e.target.value)}>
                     <option value="">-- Chọn NPP nhận điều chuyển ({transferTargetOptions.length}) --</option>
                     {transferTargetOptions.map(n => (
-                      <option key={n.id} value={n.id} disabled={pointIsOccupied(n.id)}>[{n.id}] {n.name} ({n.region}){pointIsOccupied(n.id) ? ' · Đã có bộ máy' : ''}</option>
+                      <option key={n.id} value={n.id}>[{n.id}] {n.name} ({n.region})</option>
                     ))}
                   </select>
                 </div>

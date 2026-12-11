@@ -8,7 +8,7 @@ import {useReplacementEvents} from '../modules/equipment/hooks/useReplacementEve
 import { WorkspaceRegionContext } from '../shared/hooks/useWorkspaceState.js';
 import RegionalWorkspaceBar from './components/RegionalWorkspaceBar.jsx';
 import { selectedWorkspaceRegion, resolveWorkspaceRegion, scopeBrand, scopeWorkspace } from '../shared/workspace/regionalWorkspace.js';
-import { assertInstallationPointAvailable, INSTALLED_SET_STATUSES } from '../modules/equipment/lib/assemblyGuard.js';
+import { INSTALLED_SET_STATUSES } from '../modules/equipment/lib/assemblyGuard.js';
 import { canInstallFromWarehouse, hasInstalledPoint, warehouseLabel, withdrawalWarehouseOptions, WAREHOUSE_REGIONS } from '../modules/equipment/lib/machineLifecycle.js';
 import { pointType } from '../modules/distributors/lib/pointTypes.js';
 import { isStabilizerMissing, STABILIZER_NPP } from '../modules/equipment/lib/stabilizer.js';
@@ -621,16 +621,6 @@ function AppWorkspace() {
   const handleAssembleSet = async (newCombo) => {
     if (npps.some(point => point.id === newCombo.nppId && pointType(point) === 'DEALER')) throw new Error('Đại lý bán lẻ chưa được gắn bộ máy.');
     if (!newCombo.nppId && !WAREHOUSE_REGIONS.includes(newCombo.region)) throw new Error('Chọn kho miền để lưu bộ máy chưa lắp.');
-    let assignedSets = systemSets;
-    if (newCombo.nppId && isSupabaseConfigured) {
-      if (!navigator.onLine) throw new Error('Cần kết nối mạng để kiểm tra bộ máy NPP đang có trước khi ghép.');
-      const { data, error } = await supabase.from('system_sets').select('set_code,npp_id,status')
-        .eq('npp_id', newCombo.nppId).in('status', INSTALLED_SET_STATUSES).limit(1);
-      if (error) throw new Error('Chưa kiểm tra được bộ máy hiện có của NPP. Nội dung chưa được lưu.');
-      assignedSets = data || [];
-    }
-    assertInstallationPointAvailable(assignedSets, newCombo.nppId);
-
     if (user?.role === 'technician') requireRegionEdit(user, newCombo.region);
     const disp = dispensers.find(d => d.id === newCombo.dispenserId);
     const mix = mixers.find(m => m.id === newCombo.mixerId);
@@ -684,7 +674,6 @@ function AppWorkspace() {
   };
 
   const handleInstallSubmit = async (data) => {
-    assertInstallationPointAvailable(systemSets, data.nppId, data.setCode);
     const source = systemSets.find(set => set.setCode === data.setCode);
     if (!canInstallFromWarehouse(source)) throw new Error('Bộ máy chưa đủ điều kiện lắp đặt.');
     const targetNpp = npps.find(n => n.id === data.nppId);
@@ -787,7 +776,6 @@ function AppWorkspace() {
   };
 
   const handleTransferSubmit = async (data) => {
-    assertInstallationPointAvailable(systemSets, data.newNppId, data.setCode);
     const targetNpp = npps.find(n => n.id === data.newNppId);
     if (pointType(targetNpp) === 'DEALER') throw new Error('Đại lý bán lẻ chưa được gắn bộ máy.');
     const targetSet = systemSets.find(s => s.setCode === data.setCode);
@@ -831,6 +819,19 @@ function AppWorkspace() {
     if (!can('asset:edit')) throw new Error('Bạn không có quyền sửa bộ máy.');
     const source = systemSets.find(item => item.setCode === setCode);
     if (!source) throw new Error('Không tìm thấy bộ máy.');
+    if (updates.status === 'DA_BAN' && updates.ownership === 'CUSTOMER') {
+      const buyer = npps.find(point => point.id === updates.nppId);
+      if (!buyer || !['NPP', 'C2'].includes(pointType(buyer)) || buyer.status !== 'Đang hợp tác') {
+        throw new Error('Chọn NPP hoặc C2 đang hợp tác làm bên mua.');
+      }
+      requireRegionEdit(user, source.region);
+      requireRegionEdit(user, buyer.region);
+      return updateSystemSet(setCode, {
+        expectedRevision: updates.expectedRevision, requireOnline: true,
+        status: 'DA_BAN', ownership: 'CUSTOMER', nppId: buyer.id, nppName: buyer.name,
+        region: buyer.region, province: buyer.province || '', warehouseState: null,
+      });
+    }
     const nppId = 'nppId' in updates ? updates.nppId : 'npp_id' in updates ? updates.npp_id : source.nppId;
     const occupiesPoint = INSTALLED_SET_STATUSES.includes(updates.status ?? source.status);
     if (hasInstalledPoint(source) && (!occupiesPoint || nppId !== source.nppId)) {
@@ -838,9 +839,6 @@ function AppWorkspace() {
     }
     if (!hasInstalledPoint(source) && occupiesPoint && nppId) {
       throw new Error('Dùng chức năng Lắp đặt để cấp bộ máy vào điểm.');
-    }
-    if (occupiesPoint && (nppId !== source.nppId || !INSTALLED_SET_STATUSES.includes(source.status))) {
-      assertInstallationPointAvailable(systemSets, nppId, setCode);
     }
     if (user?.role === 'technician') {
       requireRegionEdit(user, source.region);
@@ -882,7 +880,7 @@ function AppWorkspace() {
       await updateSystemSet(maintData.setCode, {
         last_maintenance_date: maintData.lastMaintenanceDate,
         next_maintenance_due: maintData.hasIssues ? targetSet.nextMaintenanceDue : maintData.nextMaintenanceDue,
-        status: maintData.hasIssues ? 'BAO_THUONG_BAO_TRI' : targetSet.status === 'BAO_THUONG_BAO_TRI' ? 'DA_LAP_DAT' : targetSet.status,
+        status: targetSet.status === 'DA_BAN' ? 'DA_BAN' : maintData.hasIssues ? 'BAO_THUONG_BAO_TRI' : targetSet.status === 'BAO_THUONG_BAO_TRI' ? 'DA_LAP_DAT' : targetSet.status,
         ...(maintData.photos?.length ? { installationPhotos: [...(targetSet?.installationPhotos || []), ...maintData.photos] } : {})
       });
 
