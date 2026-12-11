@@ -720,13 +720,15 @@ function AppWorkspace() {
   const handleWithdrawSubmit = async (data) => {
     if (!data.technicianId) throw Object.assign(new Error('WITHDRAW_TECHNICIAN_REQUIRED'), { code: 'NWT01' });
     const targetSet = systemSets.find(s => s.setCode === data.setCode);
-    if (!targetSet || !hasInstalledPoint(targetSet) || targetSet.ownership !== 'COMPANY') {
-      throw new Error('Chỉ thu hồi bộ đang lắp có xác nhận công ty cấp. Máy khách nhận sửa được cập nhật tại Vòng đời bộ máy.');
+    const remoteWithdrawal = user?.role === 'technician' && !targetSet;
+    if ((!targetSet && !remoteWithdrawal) || (targetSet && (!hasInstalledPoint(targetSet)
+      || isSoldMachine(targetSet) || (targetSet.ownership == null && !data.confirmedCompanyOwnership)))) {
+      throw new Error('Chọn bộ máy đang lắp và xác nhận máy thuộc công ty để thu hồi.');
     }
-    const targetNpp = npps.find(npp => String(npp.id) === String(targetSet?.nppId || targetSet?.npp_id || ''));
-    const sourceRegion = normalizeWarehouseRegion(targetSet.region);
+    const { sourceRegion: selectedRegion, ...withdrawalData } = data;
+    const sourceRegion = normalizeWarehouseRegion(targetSet?.region || selectedRegion);
     const warehouseRegion = data.warehouseRegion;
-    requireRegionEdit(user, sourceRegion);
+    if (user?.role !== 'technician') requireRegionEdit(user, sourceRegion);
     if (!sourceRegion || !withdrawalWarehouseOptions(user, sourceRegion).includes(warehouseRegion)) {
       throw new Error('Chọn kho miền nhận bộ máy trong phạm vi được phép.');
     }
@@ -734,10 +736,8 @@ function AppWorkspace() {
 
     try {
       const workflowData = {
-        ...data,
+        ...withdrawalData,
         technicianId: data.technicianId,
-        sourceNppId: targetNpp?.id || targetSet?.nppId || targetSet?.npp_id || null,
-        sourceNppName: targetNpp?.name || targetSet?.nppName || '',
         warehouseRegion,
         isDistributorClosure: false,
         photos: data.photos || [],
@@ -751,7 +751,7 @@ function AppWorkspace() {
               const sameSet = (set.setCode || set.set_code) === data.setCode;
               return sameSet ? {
                 ...set, nppId: null, npp_id: null, nppName: warehouseName, npp_name: warehouseName,
-                region: warehouseRegion, status: 'TRONG_KHO', warehouseState: 'WAITING_RECEIPT',
+                region: warehouseRegion, ownership: 'COMPANY', status: 'TRONG_KHO', warehouseState: 'WAITING_RECEIPT',
                 withdrawnPointId: workflowData.sourceNppId, withdrawnAt: new Date().toISOString(),
                 operatingState: null, stoppedAt: null, restoredAt: null, serviceAppointmentAt: null, serviceTechnician: null
               } : set;
@@ -1359,6 +1359,7 @@ function AppWorkspace() {
       {workflowMode && (!assetDetailsReady ? <div className="modal-overlay"><div className="modal-content"><AssetLoadingSkeleton /><p role="alert">{assetsLoadError}</p><button className="btn btn-secondary" onClick={() => setWorkflowMode(null)}>Đóng</button><button className="btn btn-primary" disabled={assetsLoading} onClick={() => void ensureAssetDetails()}>Tải lại</button></div></div> : (
         <WorkflowModal
           mode={workflowMode}
+          brand={brand}
           systemSets={brand === 'ALL' ? systemSets : [...brandData.systemSets, ...systemSets.filter(machine => !machine.nppId)]}
           npps={brandData.npps}
           onClose={() => setWorkflowMode(null)}

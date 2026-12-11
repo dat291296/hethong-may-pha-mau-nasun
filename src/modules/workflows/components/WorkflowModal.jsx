@@ -18,6 +18,7 @@ import { useAuth } from '../../../shared/context/AuthContext.jsx';
 import { useModalScrollLock } from '../../../shared/hooks/useModalScrollLock.js';
 
 export default function WorkflowModal({
+  brand = 'ALL',
   mode, // 'INSTALL' | 'WITHDRAW' | 'TRANSFER'
   systemSets,
   npps,
@@ -42,17 +43,41 @@ export default function WorkflowModal({
   // Common states
   const [selectedSetCode, setSelectedSetCode] = useState('');
   const [requestedWarehouse, setRequestedWarehouse] = useState('');
-  const selectedSet = systemSets.find(set => set.setCode === selectedSetCode);
-  const sourcePoint = npps.find(point => point.id === selectedSet?.nppId);
+  const nationalWithdrawal = mode === 'WITHDRAW' && user?.role === 'technician' && !isDevelopmentFallback;
+  const [nationalMachines, setNationalMachines] = useState(null);
+  const [machineListError, setMachineListError] = useState(false);
+  const [confirmedCompanyOwnership, setConfirmedCompanyOwnership] = useState(false);
+  useEffect(() => {
+    if (!nationalWithdrawal) return;
+    let active = true;
+    void fetchAllRows(client => client.rpc('list_withdrawal_machines').order('setCode'),
+      safeQuery, 'withdrawalMachines', { key: 'setCode' }).then(({ data, error }) => {
+        if (active) {
+          setNationalMachines(data || []);
+          setMachineListError(Boolean(error));
+        }
+      }).catch(() => { if (active) setMachineListError(true); });
+    return () => { active = false; };
+  }, [nationalWithdrawal]);
+
+  const withdrawalMachines = nationalWithdrawal
+    ? (nationalMachines || []).filter(set => brand === 'ALL' || set.brand === brand)
+    : systemSets;
+  const selectedSet = (mode === 'WITHDRAW' ? withdrawalMachines : systemSets).find(set => set.setCode === selectedSetCode);
+  const sourcePoint = npps.find(point => point.id === selectedSet?.nppId)
+    || (nationalWithdrawal && selectedSet ? { id: selectedSet.nppId, name: selectedSet.nppName, region: selectedSet.region } : null);
   const sourceRegion = normalizeRegion(sourcePoint?.region || selectedSet?.region);
   const withdrawalRegion = mode === 'WITHDRAW' ? normalizeRegion(sourcePoint?.region) : '';
   const [technicianId, setTechnicianId] = useState('');
   const [directory, setDirectory] = useState(null);
   const [directoryRetry, setDirectoryRetry] = useState(0);
   const currentDirectory = directory?.region === withdrawalRegion ? directory : null;
-  const withdrawalTechnician = currentDirectory?.rows.find(row => row.id === technicianId);
+  const isCurrentOperator = ['technician', 'admin'].includes(user?.role);
+  const withdrawalTechnician = isCurrentOperator
+    ? { id: user.id, full_name: user.name || user.full_name }
+    : currentDirectory?.rows.find(row => row.id === technicianId);
   useEffect(() => {
-    if (!withdrawalRegion) return;
+    if (!withdrawalRegion || isCurrentOperator) return;
     let active = true;
     const loadDirectory = async () => {
       const demoRows = [{ id: `00000000-0000-4000-8000-00000000000${WAREHOUSE_REGIONS.indexOf(withdrawalRegion) + 1}`,
@@ -69,7 +94,7 @@ export default function WorkflowModal({
     };
     void loadDirectory();
     return () => { active = false; };
-  }, [withdrawalRegion, directoryRetry]);
+  }, [withdrawalRegion, directoryRetry, isCurrentOperator]);
   const warehouseOptions = withdrawalWarehouseOptions(user, sourceRegion);
   const warehouseRegion = warehouseOptions.includes(requestedWarehouse) ? requestedWarehouse : sourceRegion;
   const [targetNppId, setTargetNppId] = useState('');
@@ -93,12 +118,12 @@ export default function WorkflowModal({
   const [busy,setBusy] = useState(false);
   const [saveError,setSaveError] = useState('');
   const [confirmedContext,setConfirmedContext]=useState('');
-  const selectedRevision=filteredSets.find(item=>item.setCode===selectedSetCode)?.dbRevision||filteredSets.find(item=>item.setCode===selectedSetCode)?.updatedAt||null;
-  const confirmationContext=JSON.stringify([mode,selectedSetCode,selectedRevision,targetNppId,handoverDate,warehouseRegion,technicianId]);
+  const selectedRevision = selectedSet?.dbRevision || selectedSet?.updatedAt || null;
+  const confirmationContext=JSON.stringify([mode,selectedSetCode,selectedRevision,targetNppId,handoverDate,warehouseRegion,withdrawalTechnician?.id || technicianId,confirmedCompanyOwnership]);
   const draftValue = useMemo(() => ({operationId:operationId.current,selectedSetCode,targetNppId,technician,technicianId,handoverDate,reason,notes,stabilizerBrand,hasStabilizer,photos,deviceCondition,requestedWarehouse}),
     [selectedSetCode,targetNppId,technician,technicianId,handoverDate,reason,notes,stabilizerBrand,hasStabilizer,photos,deviceCondition,requestedWarehouse]);
   const draft = useFormDraft(`${user?.id}:workflow:${mode}`,draftValue,true,saved=>{
-    if ((saved.selectedSetCode && !filteredSets.some(item=>item.setCode===saved.selectedSetCode)) ||
+    if ((saved.selectedSetCode && !(mode === 'WITHDRAW' ? withdrawalMachines : filteredSets).some(item=>item.setCode===saved.selectedSetCode)) ||
       (saved.targetNppId && !filteredNpps.some(item=>item.id===saved.targetNppId))) {
       setSaveError('Máy hoặc NPP của bản nháp không còn trong phạm vi được phép. Giữ bản nháp để đối chiếu.'); return false;
     }
@@ -176,8 +201,11 @@ export default function WorkflowModal({
         alert('Vui lòng chọn Bộ máy cần thu hồi và nhập Lý do thu hồi!');
         return;
       }
-      if (!withdrawalTechnician || !canEditRegion(user, withdrawalRegion) || !canEditRegion(user, selectedSet?.region)) {
+      if (!nationalWithdrawal && (!canEditRegion(user, withdrawalRegion) || !canEditRegion(user, selectedSet?.region))) {
         throw new Error('Chọn tài khoản kỹ thuật viên đang hoạt động trong miền của NPP.');
+      }
+      if (selectedSet?.ownership == null && !confirmedCompanyOwnership) {
+        throw new Error('Xác nhận bộ máy thuộc công ty trước khi thu hồi.');
       }
       await onSubmitWithdraw({
         expectedRevision:selectedRevision,confirmedOnline:true,
@@ -188,6 +216,10 @@ export default function WorkflowModal({
         warehouseRegion,
         technician: withdrawalTechnician.full_name,
         technicianId: withdrawalTechnician.id,
+        confirmedCompanyOwnership,
+        sourceRegion: selectedSet.region,
+        sourceNppId: selectedSet.nppId,
+        sourceNppName: sourcePoint?.name || selectedSet.nppName,
         withdrawDate: handoverDate,
         notes,
         photos
@@ -229,9 +261,10 @@ export default function WorkflowModal({
     return fields.some(field => String(item?.[field] || '').toLowerCase().includes(normalizedQuery));
   };
   const eligibleWithdrawalNpps = new Set(npps.filter(npp => canEditRegion(user, npp.region)).map(npp => npp.id));
-  const withdrawalSetOptions = systemSets
+  const withdrawalSetOptions = withdrawalMachines
     .filter(set => (set.status === 'DA_LAP_DAT' || set.status === 'BAO_THUONG_BAO_TRI')
-      && eligibleWithdrawalNpps.has(set.nppId) && canEditRegion(user, set.region))
+      && !isSoldMachine(set)
+      && (nationalWithdrawal || (eligibleWithdrawalNpps.has(set.nppId) && canEditRegion(user, set.region))))
     .filter(set => set.setCode === selectedSetCode || matchesSearch(set, withdrawNppSearch, ['nppName', 'nppId', 'managementCode', 'setCode', 'region', 'province']))
     .sort(compareSystemByNpp);
   const transferSourceOptions = filteredSets
@@ -342,15 +375,20 @@ export default function WorkflowModal({
                     <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                     <input className="form-input" value={withdrawNppSearch} onChange={e => setWithdrawNppSearch(e.target.value)} placeholder="Tìm tên/mã NPP, mã bộ máy, khu vực..." style={{ paddingLeft: '34px' }} />
                   </div>
-                  <select id="withdrawal-set" className="form-select" required value={selectedSetCode} onChange={e => { setSelectedSetCode(e.target.value); setRequestedWarehouse(''); setTechnicianId(''); }}>
+                  <select id="withdrawal-set" className="form-select" required value={selectedSetCode} onChange={e => { setSelectedSetCode(e.target.value); setRequestedWarehouse(''); setTechnicianId(''); setConfirmedCompanyOwnership(false); }}>
                     <option value="">-- Chọn bộ máy đang lắp đặt tại NPP ({withdrawalSetOptions.length}) --</option>
                     {withdrawalSetOptions.map(s => (
-                      <option key={s.setCode} value={s.setCode} disabled={s.ownership !== 'COMPANY'}>
-                        [{displayEquipmentCode(s)}] tại {s.nppName}{s.ownership === 'CUSTOMER' ? ' · Khách đã mua' : s.ownership !== 'COMPANY' ? ' · Chưa xác nhận sở hữu' : ''}
+                      <option key={s.setCode} value={s.setCode}>
+                        [{displayEquipmentCode(s)}] tại {s.nppName}{s.ownership == null ? ' · Cần xác nhận máy thuộc công ty' : ''}
                       </option>
                     ))}
                   </select>
-                  <small>Xác nhận sở hữu tại mục Vòng đời bộ máy trước khi thu hồi.</small>
+                  {machineListError && <p role="alert">Chưa tải được danh sách bộ máy. Đóng và mở lại phiếu để thử lại.</p>}
+                  {nationalWithdrawal && nationalMachines === null && !machineListError && <p role="status">Đang tải bộ máy đủ điều kiện thu hồi…</p>}
+                  {selectedSet && selectedSet.ownership == null && <label>
+                    <input type="checkbox" checked={confirmedCompanyOwnership} onChange={event => setConfirmedCompanyOwnership(event.target.checked)} />
+                    Tôi đã đối chiếu và xác nhận bộ máy thuộc công ty.
+                  </label>}
                 </div>
 
                 <label className="form-group">Thu hồi về kho nào?
@@ -383,6 +421,7 @@ export default function WorkflowModal({
                   </div>
                   <div className="form-group">
                     <label htmlFor="withdrawal-technician" className="form-label">Kỹ thuật viên thu hồi *</label>
+                    {isCurrentOperator ? <input id="withdrawal-technician" className="form-input" readOnly value={withdrawalTechnician.full_name || ''} /> : <>
                     <select id="withdrawal-technician" className="form-select" required value={withdrawalTechnician?.id || ''}
                       disabled={busy || !currentDirectory?.rows.length} onChange={event => setTechnicianId(event.target.value)}>
                       <option value="">Chọn tài khoản kỹ thuật viên</option>
@@ -394,6 +433,7 @@ export default function WorkflowModal({
                       : `Chưa có tài khoản kỹ thuật viên hoạt động tại ${withdrawalRegion}.`}</small>}
                     {currentDirectory?.failed && <button type="button" className="btn btn-secondary btn-sm"
                       onClick={() => { setDirectory(null); setDirectoryRetry(value => value + 1); }}>Tải lại danh sách</button>}
+                    </>}
                   </div>
                 </div>
 
@@ -503,7 +543,7 @@ export default function WorkflowModal({
               </button>
             )}
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={closeSafely}>Hủy</button>
-            <button type="submit" className="btn btn-primary" disabled={busy || Boolean(draft.existing) || (mode === 'WITHDRAW' && !withdrawalTechnician)}>
+            <button type="submit" className="btn btn-primary" disabled={busy || Boolean(draft.existing) || (mode === 'WITHDRAW' && (!withdrawalTechnician?.id || (selectedSet?.ownership == null && !confirmedCompanyOwnership)))}>
               {busy ? 'Đang lưu…' : 'Xác Nhận Thực Hiện'}
             </button>
           </div>

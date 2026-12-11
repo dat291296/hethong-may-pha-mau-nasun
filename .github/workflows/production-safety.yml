@@ -5,7 +5,7 @@ on:
       migration:
         description: Schema change to apply
         type: choice
-        options: [standard, equipment-codes, installation-lifecycle, device-warehouse, multiple-machines-and-sale, used-device-condition]
+        options: [standard, equipment-codes, installation-lifecycle, device-warehouse, multiple-machines-and-sale, used-device-condition, national-withdrawal]
         default: standard
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node scripts/apply-production-safety.mjs --staging ${{ inputs.migration == 'used-device-condition' && '--used-device-condition' || inputs.migration == 'multiple-machines-and-sale' && '--multiple-machines-and-sale' || inputs.migration == 'device-warehouse' && '--device-warehouse' || inputs.migration == 'installation-lifecycle' && '--installation-lifecycle' || inputs.migration == 'equipment-codes' && '--equipment-codes' || '' }}
+      - run: node scripts/apply-production-safety.mjs --staging ${{ inputs.migration == 'national-withdrawal' && '--national-withdrawal' || inputs.migration == 'used-device-condition' && '--used-device-condition' || inputs.migration == 'multiple-machines-and-sale' && '--multiple-machines-and-sale' || inputs.migration == 'device-warehouse' && '--device-warehouse' || inputs.migration == 'installation-lifecycle' && '--installation-lifecycle' || inputs.migration == 'equipment-codes' && '--equipment-codes' || '' }}
       - run: node scripts/run-staging-rls.mjs
   apply:
     if: github.ref == 'refs/heads/main' && github.ref_protected
@@ -80,7 +80,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Apply schema changes and verify existing records in one transaction
-        run: node scripts/apply-production-safety.mjs ${{ inputs.migration == 'used-device-condition' && '--used-device-condition' || inputs.migration == 'multiple-machines-and-sale' && '--multiple-machines-and-sale' || inputs.migration == 'device-warehouse' && '--device-warehouse' || inputs.migration == 'installation-lifecycle' && '--installation-lifecycle' || inputs.migration == 'equipment-codes' && '--equipment-codes' || '' }}
+        run: node scripts/apply-production-safety.mjs ${{ inputs.migration == 'national-withdrawal' && '--national-withdrawal' || inputs.migration == 'used-device-condition' && '--used-device-condition' || inputs.migration == 'multiple-machines-and-sale' && '--multiple-machines-and-sale' || inputs.migration == 'device-warehouse' && '--device-warehouse' || inputs.migration == 'installation-lifecycle' && '--installation-lifecycle' || inputs.migration == 'equipment-codes' && '--equipment-codes' || '' }}
       - name: Remove plaintext backup
         if: always()
         run: rm -f -- release-before.dump release-before-toc.txt
