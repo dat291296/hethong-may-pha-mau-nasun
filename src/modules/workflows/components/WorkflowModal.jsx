@@ -43,22 +43,26 @@ export default function WorkflowModal({
   // Common states
   const [selectedSetCode, setSelectedSetCode] = useState('');
   const [requestedWarehouse, setRequestedWarehouse] = useState('');
-  const nationalWithdrawal = mode === 'WITHDRAW' && user?.role === 'technician' && !isDevelopmentFallback;
+  const checkWithdrawalCatalog = mode === 'WITHDRAW' && ['technician', 'admin'].includes(user?.role) && !isDevelopmentFallback;
+  const [withdrawalCatalogUnavailable, setWithdrawalCatalogUnavailable] = useState(false);
+  const nationalWithdrawal = checkWithdrawalCatalog && user?.role === 'technician' && !withdrawalCatalogUnavailable;
   const [nationalMachines, setNationalMachines] = useState(null);
   const [machineListError, setMachineListError] = useState(false);
   const [confirmedCompanyOwnership, setConfirmedCompanyOwnership] = useState(false);
   useEffect(() => {
-    if (!nationalWithdrawal) return;
+    if (!checkWithdrawalCatalog) return;
     let active = true;
     void fetchAllRows(client => client.rpc('list_withdrawal_machines').order('setCode'),
       safeQuery, 'withdrawalMachines', { key: 'setCode' }).then(({ data, error }) => {
         if (active) {
+          const catalogMissing = error?.code === 'PGRST202';
+          setWithdrawalCatalogUnavailable(catalogMissing);
           setNationalMachines(data || []);
-          setMachineListError(Boolean(error));
+          setMachineListError(Boolean(error) && !catalogMissing);
         }
       }).catch(() => { if (active) setMachineListError(true); });
     return () => { active = false; };
-  }, [nationalWithdrawal]);
+  }, [checkWithdrawalCatalog]);
 
   const withdrawalMachines = nationalWithdrawal
     ? (nationalMachines || []).filter(set => brand === 'ALL' || set.brand === brand)
@@ -72,7 +76,8 @@ export default function WorkflowModal({
   const [directory, setDirectory] = useState(null);
   const [directoryRetry, setDirectoryRetry] = useState(0);
   const currentDirectory = directory?.region === withdrawalRegion ? directory : null;
-  const isCurrentOperator = ['technician', 'admin'].includes(user?.role);
+  const isCurrentOperator = user?.role === 'technician'
+    || (user?.role === 'admin' && (isDevelopmentFallback || (nationalMachines !== null && !withdrawalCatalogUnavailable)));
   const withdrawalTechnician = isCurrentOperator
     ? { id: user.id, full_name: user.name || user.full_name }
     : currentDirectory?.rows.find(row => row.id === technicianId);
