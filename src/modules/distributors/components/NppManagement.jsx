@@ -1,3 +1,4 @@
+import { generateQrToken } from '../lib/qrPayload.js';
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { isSoldMachine } from '../../equipment/lib/assetOwnership.js';
 import { WORKSPACE_REGIONS } from '../../../shared/workspace/regionalWorkspace.js';
@@ -32,7 +33,7 @@ import { exportExcel } from '../../../shared/utils/excelExport.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 
-export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion = 'ALL', onBrandChange, onRegionChange, codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, pointTypeFilter = 'ALL', onPointTypeFilterChange = () => {}, auditLogs, npps, systemSets, networkPoints = npps, networkSets = systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
+export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion = 'ALL', onBrandChange, onRegionChange, codeCatalog, slotDispensers = null, onSaveSlots, globalSearch = '', loading = false, loadError = '', pendingCount = 0, onReload, coverageFilter = 'ALL', onCoverageFilterChange = () => {}, pointTypeFilter = 'ALL', onPointTypeFilterChange = () => {}, auditLogs, npps, systemSets, networkPoints = npps, networkSets = systemSets, devices = [], systemSetsReady = true, replacementEvents = [], onAddNpp, onEditNpp, onDeleteNpp, onLoadNppPhotos, onOpenImportModal, onOpenQrScan, onReissueQrToken, onOpenMachineProfile, onRequestWorkProgress, qrLookupTarget }) {
   const { user, can } = useAuth();
   const [searchTerm, setSearchTerm] = useWorkspaceState('npps:search', '');
   useEffect(() => { if (globalSearch) setSearchTerm(globalSearch); }, [globalSearch, setSearchTerm]);
@@ -110,6 +111,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
+  const createIdentity = React.useRef(null);
   const [editingNpp, setEditingNpp] = useState(null); // NPP object being edited
 
   // Lock body scroll & reset modal-body scrollTop to 0 when modal opens
@@ -152,6 +154,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
   };
 
   const handleOpenAdd = () => {
+    createIdentity.current = null;
     const defaultRegion = (['manager', 'qc', 'technician'].includes(user?.role) && user?.managedRegion !== 'Toàn Quốc') ? user.managedRegion : 'Miền Bắc';
     setSaveNotice('');
     setCustomCode(false);
@@ -316,7 +319,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
     }
 
     if (customCode && !validateNppCode(formData.code, formData.region)) { setSaveNotice('Mã NPP phải đúng miền, ví dụ NPP-MB-060.'); return; }
-    const newId = crypto.randomUUID();
+    createIdentity.current ??= { id: crypto.randomUUID(), qrToken: generateQrToken() };
     const mapsUrl = formData.locationCoordinates 
       ? `https://maps.google.com/?q=${encodeURIComponent(formData.locationCoordinates)}`
       : '';
@@ -326,14 +329,14 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
     const result = await onAddNpp({
       ...formData,
       name: installationPointName(formData),
-      id: newId,
+      ...createIdentity.current,
       previewCode: formData.code,
       code: customCode ? formData.code.trim() : (isSupabaseConfigured ? null : nextNppCode(formData.region, codeCatalog || npps)),
       googleMapsUrl: mapsUrl,
       createdAt: new Date().toISOString().split('T')[0]
     });
 
-    setSaveNotice(result?.queued ? 'Đã lưu trên thiết bị, đang chờ đồng bộ NPP.' : 'Đã lưu NPP trên hệ thống.');
+    setSaveNotice(result?.queued ? '' : 'Đã lưu NPP trên hệ thống.');
     setShowAddModal(false);
     } catch (error) {
       console.error('[NppManagement] Create failed:', error.code || error.name);
@@ -401,7 +404,8 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
       {loading && npps.length === 0 && <DataLoadingState label="Đang tải danh sách NPP…" />}
       {loadError && <div role="alert" className="resource-error">{loadError}<button className="btn btn-secondary" disabled={loading} onClick={onReload}>Thử tải lại</button></div>}
       {!loading && !loadError && filteredNpps.length === 0 && <EmptyState title="Chưa có NPP phù hợp" description="Bỏ bộ lọc hoặc chọn Thêm NPP để tạo nhà phân phối trong miền được phân công." onAction={() => { setSearchTerm(''); setStatusFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); onCoverageFilterChange('ALL'); onPointTypeFilterChange('ALL'); }} />}
-      {saveNotice && <div role="status" className="glass-panel" style={{ padding: '12px' }}>{saveNotice}</div>}
+      {pendingCount > 0 && !loadError && <p role="status" className="resource-muted">{pendingCount} thay đổi NPP đã lưu trên thiết bị, đang chờ máy chủ xác nhận.</p>}
+      {saveNotice && !showAddModal && !editingNpp && <div role="status" className="glass-panel" style={{ padding: '12px' }}>{saveNotice}</div>}
       <div className="npp-qr-toolbar">{can('qr:scan') && <button type="button" className="btn btn-secondary" style={{ minHeight: 48 }} onClick={onOpenQrScan}><Camera size={17}/> Quét QR</button>}{qrLookupTarget && <span role="status">Đang xem kết quả quét · bộ máy {qrLookupTarget.highlightedSetCode || 'chưa chọn'}</span>}</div>
       
       <section className="npp-filter-panel" aria-label="Bộ lọc NPP">

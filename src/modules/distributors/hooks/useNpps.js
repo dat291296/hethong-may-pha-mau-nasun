@@ -1,3 +1,4 @@
+import { createNppWithReceipt } from '../lib/nppCreateReceipt.js';
 import { getOfflineOwner } from '../../../shared/sync/offlineDb.js';
 import { recordDataLoadMetric } from '../../../shared/diagnostics/performanceMetrics.js';
 import { updateWithRevision } from '../../../shared/data-access/guardedWrite.js';
@@ -20,6 +21,7 @@ export function useNpps() {
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [hasSnapshot, setHasSnapshot] = useState(!isSupabaseConfigured);
   const [error, setError]   = useState(null);
+  const [pendingCount, setPendingCount] = useState(0);
   const fetchVersion = useRef(0);
   const activeOwner = useRef(null);
   const cacheDirty = useRef(false);
@@ -77,10 +79,12 @@ export function useNpps() {
         activeOwner.current = null;
         fetchVersion.current++;
       }
-    }).finally(async () => {
+    }).finally(() => {
       pendingWrites.current--;
-      if (!pendingWrites.current && owner === getOfflineOwner()) await refreshRef.current?.();
-      if (!pendingWrites.current && owner === getOfflineOwner()) setLoading(false);
+      if (!pendingWrites.current && owner === getOfflineOwner()) {
+        setLoading(false);
+        void refreshRef.current?.();
+      }
     });
     mutationTail.current = operation.catch(() => {});
     return operation;
@@ -109,18 +113,20 @@ export function useNpps() {
         return false;
       }
       setError(null);
-      if (!navigator.onLine) return false;
       const pendingQueue = await getOfflineQueue();
       if (version !== fetchVersion.current || requestOwner !== getOfflineOwner()) return false;
-      if (pendingQueue.some(item => ['ADD_NPP', 'EDIT_NPP', 'DELETE_NPP'].includes(item.action))) {
+      const pendingNppCount = pendingQueue.filter(item => ['ADD_NPP', 'EDIT_NPP', 'DELETE_NPP'].includes(item.action)).length;
+      setPendingCount(pendingNppCount);
+      if (pendingNppCount > 0) {
         const cached = await getCachedOfflineData('npps', null);
         if (version !== fetchVersion.current || requestOwner !== getOfflineOwner()) return false;
         if (Array.isArray(cached)) publishSnapshot(cached);
-        setError(Array.isArray(cached)
-          ? 'NPP đang có thay đổi chờ đồng bộ. Đang hiển thị bản lưu trên thiết bị; hãy xử lý hàng chờ trước khi tải lại từ máy chủ.'
-          : 'NPP đang có thay đổi chờ đồng bộ nhưng chưa có bản lưu trên thiết bị. Không tải đè dữ liệu; kiểm tra hàng chờ đồng bộ.');
+        if (!Array.isArray(cached) && !nppsRef.current.length) {
+          setError('Có NPP chờ đồng bộ nhưng chưa mở được bản lưu trên thiết bị.');
+        }
         return false;
       }
+      if (!navigator.onLine) return false;
       const columns = 'id,npp_code,qr_token,updated_at,name,phone,contact_person,salesperson,brand,region,province,address,location_coordinates,google_maps_url,status,created_at,point_type,parent_npp_id';
       const { data, error: fetchError } = await fetchAllRows(
         sb => sb.from('distributors').select(columns).order('created_at', { ascending: false }).order('id'),
@@ -154,6 +160,11 @@ export function useNpps() {
   }, [persistNpps, publishSnapshot, setNpps]);
 
   refreshRef.current = fetchNpps;
+  useEffect(() => {
+    const refreshAfterSync = () => { void fetchNpps(); };
+    window.addEventListener('nasun-npp-sync-acknowledged', refreshAfterSync);
+    return () => window.removeEventListener('nasun-npp-sync-acknowledged', refreshAfterSync);
+  }, [fetchNpps]);
 
   // Hydrate local data first, then refresh it in the background.
   useEffect(() => {
@@ -185,9 +196,16 @@ export function useNpps() {
 
     const result = !isSupabaseConfigured ? { queued: false } : await persistMutation({
       online: isSupabaseConfigured && navigator.onLine,
-      write: () => safeQuery(sb => sb.from('distributors').insert(mapped).select('id'), 'addNpp'),
+      write: () => createNppWithReceipt(query => safeQuery(query, 'addNpp'), mapped),
       queue: () => enqueueOfflineAction('ADD_NPP', mapped)
     });
+    const receipt = result.data?.[0];
+    if (receipt?.npp_code) {
+      localNpp.code = receipt.npp_code;
+      localNpp.storedCode = receipt.npp_code;
+      localNpp.dbRevision = receipt.updated_at || null;
+    }
+    if (result.queued) setPendingCount(count => count + 1);
     setNpps(prev => {
       const updated = [localNpp, ...prev.filter(item => item.id !== tempId)];
       persistNpps(updated, setNpps, false);
@@ -307,7 +325,7 @@ export function useNpps() {
     deleteNpp: serializeMutation(deleteNpp), importNpps: serializeMutation(importNpps),
     fetchNppPhotos: serializeMutation(fetchNppPhotos), reissueQrToken: serializeMutation(reissueQrToken),
   }), [serializeMutation, addNpp, editNpp, deleteNpp, importNpps, fetchNppPhotos, reissueQrToken]);
-  return { npps, setNpps, hasSnapshot, loading, error, ...mutations, refetch: fetchNpps };
+  return { npps, setNpps, hasSnapshot, loading, error, pendingCount, ...mutations, refetch: fetchNpps };
 }
 
 // ─── Field Mappers ─────────────────────────────────────────────────────────────

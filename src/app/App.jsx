@@ -214,7 +214,7 @@ function AppWorkspace() {
   }, [user]);
 
   // Main State via Supabase hooks
-  const { npps, addNpp, editNpp, deleteNpp, importNpps, fetchNppPhotos, reissueQrToken, hasSnapshot: nppsReady, loading: nppsLoading, error: nppsLoadError, refetch: refetchNpps } = useNpps();
+  const { npps, addNpp, editNpp, deleteNpp, importNpps, fetchNppPhotos, reissueQrToken, hasSnapshot: nppsReady, loading: nppsLoading, error: nppsLoadError, pendingCount: pendingNppCount, refetch: refetchNpps } = useNpps();
   const {
     dispensers, setDispensers, mixers, setMixers, computers, printers, setPrinters, systemSets: storedSystemSets, setSystemSets,
     addStockDevice, editDevice, editDeviceDetails, saveColorantSlots, deleteDevice, deleteSystemSet, assembleSet, replaceEquipment, updateSystemSet, importDevices, importSystemSets, detailsReady: assetDetailsReady, summaryReady: assetSummaryReady, systemSetsReady, ensureDetails: ensureAssetDetails, loading: assetsLoading, loadError: assetsLoadError, refetch: refetchAssets
@@ -502,18 +502,12 @@ function AppWorkspace() {
 
   // NPP CRUD Handlers
   const handleAddNpp = async (newNpp) => {
-    try {
-      if (!can('npp:create')) throw new Error('Bạn không có quyền thêm nhà phân phối.');
-      requireRegionEdit(user, newNpp.region);
-      if (newNpp.pointType === 'C2' && !npps.some(point => point.id === newNpp.parentNppId && pointType(point) === 'NPP')) {
-        throw new Error('C2 phải thuộc một NPP chủ quản.');
-      }
-      return await addNpp(newNpp);
-    } catch (err) {
-      console.error(err);
-      alert('Lỗi thêm NPP: ' + err.message);
-      throw err;
+    if (!can('npp:create')) throw new Error('Bạn không có quyền thêm nhà phân phối.');
+    requireRegionEdit(user, newNpp.region);
+    if (newNpp.pointType === 'C2' && !npps.some(point => point.id === newNpp.parentNppId && pointType(point) === 'NPP')) {
+      throw new Error('C2 phải thuộc một NPP chủ quản.');
     }
+    return addNpp(newNpp);
   };
 
   const handleEditNpp = async (updatedNpp) => {
@@ -1131,6 +1125,7 @@ function AppWorkspace() {
               codeCatalog={user.role === 'technician' ? regionalData.npps : npps}
               loading={nppsLoading}
               loadError={nppsLoadError}
+              pendingCount={pendingNppCount}
               onReload={refetchNpps}
               coverageFilter={nppCoverageFilter}
               onCoverageFilterChange={setNppCoverageFilter}

@@ -17,6 +17,7 @@ async function fixture(overrides = {}) {
     useRef(initial) { const i=cursor++; return slots[i] ||= {current:initial}; },
     useCallback: fn=>fn, useMemo: fn=>fn(), useEffect() {},
     supabase: {}, isSupabaseConfigured: true, safeQuery: async()=>({data:[{id:'N1'}]}),
+    createNppWithReceipt: runQuery => runQuery(),
     persistMutation: async options=>options.write(), persistBatchMutation: async()=>({queued:true}),
     INITIAL_NPPS: [], cacheOfflineData: async (_key,rows)=>{if(view.failCache)return false; view.cached=structuredClone(rows);return true;},
     getCachedOfflineData: async()=>view.cached, enqueueOfflineAction: async()=>{},

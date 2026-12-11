@@ -1,8 +1,9 @@
+import { canVerifyDeferredNppCreate, createNppWithReceipt, readNppCreateReceipt } from '../../modules/distributors/lib/nppCreateReceipt.js';
 import { userErrorMessage } from '../security/userError.js';
 import {saveSystemSetEdit} from '../../modules/equipment/lib/systemSetEdit.js';
 import { normalizeOptionalSerial } from '../../modules/equipment/lib/deviceSerial.js';
 import { assertAuditAppendOnly } from '../../modules/audit/lib/auditPolicy.js';
-import { supabase, isSupabaseConfigured } from '../data-access/supabase';
+import { supabase, isSupabaseConfigured, safeQuery } from '../data-access/supabase';
 import { addToQueue, getQueue, removeFromQueue, clearQueue, setCache, getCache, getOfflineOwner, withOfflineLease } from './offlineDb';
 import { createOperationId, migrateQueueItem, classifySyncError, resolveFailureState } from './syncQueue';
 import { buildSyncEnvelope, resolveSyncEntity } from './syncContract.js';
@@ -636,7 +637,8 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
   const totalQueueCount = queue.length;
   const now = Date.now();
   const reviewItems = queue.filter(item => ['needs_review', 'dead_letter'].includes(item.status));
-  queue = queue.filter(item => !['needs_review', 'dead_letter'].includes(item.status) && Number(item.nextAttemptAt || 0) <= now);
+  queue = queue.filter(item => canVerifyDeferredNppCreate(item)
+    || (!['needs_review', 'dead_letter'].includes(item.status) && Number(item.nextAttemptAt || 0) <= now));
   if (queue.length === 0) {
     if (reviewItems.length > 0 && onStatusChange) {
       const details = reviewItems.slice(0, 3).map(item => `${item.action}: ${item.lastError || 'Cần kiểm tra dữ liệu'}`).join(' | ');
@@ -649,15 +651,27 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
   if (onStatusChange) onStatusChange('syncing', totalQueueCount);
 
   let successCount = 0;
+  let nppAcknowledged = false;
   const deferredDeviceLinks = [];
   const syncErrors = [];
 
   for (const item of queue) {
+    const verifyOnly = canVerifyDeferredNppCreate(item);
     try {
       assertAuditAppendOnly(item.action);
       assertOwner();
       await requireReplaySession(supabase, ownerId, getOfflineOwner, validateTrustedDeviceSession,20000,scope=>requireOfflineReplayPermission(scope,item));
       assertOwner();
+      if (verifyOnly) {
+        const receipt = await readNppCreateReceipt(query => safeQuery(query, 'reviewNppCreate'), item.payload);
+        assertOwner();
+        if (!receipt.data) continue;
+        await dequeueOfflineAction(item.id);
+        nppAcknowledged = true;
+        await appendSyncHistory({ result: 'success', action: item.action });
+        successCount++;
+        continue;
+      }
       await saveQueueState(item, 'syncing');
       assertOwner();
       if (import.meta.env.DEV) console.debug(`[OfflineSync] Syncing action ${item.action}...`);
@@ -672,10 +686,6 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
       switch (item.action) {
         case 'FIELD_OPERATION':
           await replayFieldCommand(item.payload,assertOwner);
-          break;
-        case 'ADD_NPP':
-          const { error: addNppErr } = await supabase.from('distributors').upsert(item.payload, { onConflict: 'id' });
-          error = addNppErr;
           break;
         case 'EDIT_NPP':
           const { error: editNppErr } = await supabase.from('distributors').update(item.payload).eq('id', item.payload.id);
@@ -805,6 +815,7 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
       // second pass links it after ASSEMBLE_SET actions have completed.
       if (!deferredDeviceLinks.some(link => link.queueItem.id === item.id)) {
         await dequeueOfflineAction(item.id);
+        if (['ADD_NPP', 'EDIT_NPP', 'DELETE_NPP'].includes(item.action)) nppAcknowledged = true;
         await appendSyncHistory({ result: 'success', action: item.action });
         successCount++;
         if (onStatusChange) onStatusChange('syncing', queue.length - successCount);
@@ -812,6 +823,7 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
       
     } catch (err) {
       if (getOfflineOwner() !== ownerId) return false;
+      if (verifyOnly) continue;
       console.error(`[OfflineSync] Failed to sync action ${item.id}:`, err);
       await saveQueueState(item, classifySyncError(err), err);
       await appendSyncHistory({ result: 'failure', action: item.action, errorCode: String(err?.code || 'SYNC_OPERATION_FAILED').slice(0, 80) });
@@ -878,6 +890,7 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
     successCount++;
   }
 
+  if (nppAcknowledged) window.dispatchEvent(new Event('nasun-npp-sync-acknowledged'));
   const remainingQueue = await getOfflineQueue();
   if (syncErrors.length > 0 || remainingQueue.length > 0) {
     const storedErrors = remainingQueue
@@ -901,7 +914,7 @@ async function processOfflineQueue(onStatusChange, assertLease = () => {}) {
 }
 
 const ATOMIC_SYNC_ACTIONS = new Set([
-  'ADD_NPP', 'EDIT_NPP', 'DELETE_NPP',
+  'EDIT_NPP', 'DELETE_NPP',
   'ADD_DEVICE', 'EDIT_DEVICE', 'DELETE_DEVICE', 'LINK_DEVICE',
   'ASSEMBLE_SET', 'UPDATE_SYSTEM_SET', 'DELETE_SYSTEM_SET',
   'ADD_REPAIR', 'EDIT_REPAIR', 'DELETE_REPAIR',
@@ -932,6 +945,16 @@ async function executeAtomicSyncMutation(item, assertOwner = () => {}) {
 
   // Set deletion must include device release and audit in the dedicated transaction.
   if (item.action === 'DELETE_SYSTEM_SET') return { handled: false, error: null, deferredLink: null };
+  if (item.action === 'ADD_NPP') {
+    const runQuery = query => safeQuery(query, 'replayNppCreate');
+    const receipt = await readNppCreateReceipt(runQuery, item.payload);
+    assertOwner();
+    if (receipt.data || receipt.error) return { handled: true, error: receipt.error, deferredLink: null };
+    // INSERT cannot overwrite a row whose original request commits during replay.
+    const result = await createNppWithReceipt(runQuery, item.payload);
+    assertOwner();
+    return { handled: true, error: result.error, deferredLink: null };
+  }
   if (!ATOMIC_SYNC_ACTIONS.has(item.action)) return { handled: false, error: null, deferredLink: null };
 
   const originalPayload = item.payload || {};
