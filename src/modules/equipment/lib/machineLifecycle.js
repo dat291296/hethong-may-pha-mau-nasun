@@ -1,3 +1,4 @@
+import { isSoldMachine } from './assetOwnership.js';
 import { INSTALLED_SET_STATUSES } from './assemblyGuard.js';
 import { normalizeRegion } from '../../../shared/workspace/regions.js';
 
@@ -29,7 +30,7 @@ export const WAREHOUSE_LABELS = {
 
 export const hasInstalledPoint = set => Boolean(set.nppId && INSTALLED_SET_STATUSES.includes(set.status));
 
-export function machineLocation(set, point) {
+export function machineLocation(set, point, { showRegion = true } = {}) {
   if (set.operatingState === 'EXTERNAL_REPAIR') return 'Đang sửa ngoài điểm';
   if (set.status === 'TRONG_KHO' || (set.status === 'DA_THU_HOI' && set.warehouseState)) {
     return warehouseLabel(set.region);
@@ -37,7 +38,7 @@ export function machineLocation(set, point) {
   if (set.status === 'DA_THU_HOI') return 'Chưa xác nhận kho nhận';
   const region = normalizeRegion(point?.region || set.region);
   const name = point?.name || set.nppName || 'Chưa xác nhận điểm lắp';
-  return region ? `${name} · ${region}` : name;
+  return showRegion && region ? `${name} · ${region}` : name;
 }
 
 export function machineWarehouseRegion(set) {
@@ -54,8 +55,8 @@ export function deviceWarehouseRegion(device, set) {
   return normalizeRegion(device.region) || 'UNASSIGNED';
 }
 
-export function deviceLocation(device, set, point) {
-  if (set) return machineLocation(set, point);
+export function deviceLocation(device, set, point, options) {
+  if (set) return machineLocation(set, point, options);
   if (device.isAssigned || device.setCode) return 'Chưa xác nhận vị trí';
   return warehouseLabel(device.region);
 }
@@ -87,7 +88,7 @@ export function summarizeInstalledFleet(sets, points, parentId = '') {
   const pointIds = new Set();
   const installed = sets.filter(set => {
     const point = byId.get(set.nppId);
-    return hasInstalledPoint(set) && point && point.pointType !== 'DEALER'
+    return !isSoldMachine(set) && hasInstalledPoint(set) && point && point.pointType !== 'DEALER'
       && (!parentId || point.id === parentId || point.parentNppId === parentId);
   });
   for (const set of installed) {

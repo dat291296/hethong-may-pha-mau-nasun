@@ -1,6 +1,6 @@
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import './inventoryLocation.css';
-import { machineLocation, warehouseLabel } from '../lib/machineLifecycle.js';
+import { machineLocation } from '../lib/machineLifecycle.js';
 import { EmptyState } from '../../../shared/components/DataState.jsx';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Edit3, Trash2, Camera, Image as ImageIcon, Eye } from 'lucide-react';
@@ -24,7 +24,7 @@ function DeviceLocation({ info }) {
 function AssetLocation({ set, point }) {
   return <>
     {point?.pointType === 'C2' && set.status !== 'TRONG_KHO' && set.status !== 'DA_THU_HOI' && <span className="point-type-badge point-type-c2">C2</span>}
-    <strong>{machineLocation(set, point)}</strong>
+    <strong>{machineLocation(set, point, { showRegion: false })}</strong>
   </>;
 }
 

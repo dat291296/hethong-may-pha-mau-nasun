@@ -1,3 +1,4 @@
+import { isSoldMachine } from '../../equipment/lib/assetOwnership.js';
 import { normalizeRegion } from '../../fieldwork/lib/teamWorkspace.js';
 import { getVietnamDate, normalizeCalendarDate } from '../../../shared/utils/dateUtils.js';
 
@@ -5,6 +6,7 @@ export function summarizeDashboard(systemSets, npps, today) {
   const distributors = new Map(npps.map(npp => [npp.id, npp]));
   const activeNpps = npps.filter(npp => npp.status === 'Đang hợp tác');
   const visibleSets = systemSets.filter(set => {
+    if (isSoldMachine(set)) return false;
     if (!set.nppId) return set.status !== 'DA_LAP_DAT';
     return distributors.get(set.nppId)?.status === 'Đang hợp tác';
   });
@@ -33,7 +35,7 @@ export function listOperationalDevices(devices = [], systemSets = [], npps = [])
     if (device.status !== 'Đang chạy tốt' && device.status !== 'Đang hoạt động') return false;
     if (!device.setCode) return true;
     const set = sets.get(device.setCode);
-    if (!set) return false;
+    if (!set || isSoldMachine(set)) return false;
     return !set.nppId || distributors.get(set.nppId)?.status === 'Đang hợp tác';
   });
 }
