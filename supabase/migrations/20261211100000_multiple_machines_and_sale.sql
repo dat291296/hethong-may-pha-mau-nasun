@@ -58,6 +58,10 @@ DECLARE
   lifecycle text := pg_get_functiondef('public.guard_machine_lifecycle()'::regprocedure);
   audit_def text := pg_get_functiondef('public.audit_machine_lifecycle()'::regprocedure);
   maintenance text := pg_get_functiondef('public.complete_machine_maintenance(uuid,text,date,date,text,jsonb,boolean)'::regprocedure);
+  workflow_def text := pg_get_functiondef('public.execute_equipment_workflow(text,text,jsonb)'::regprocedure);
+  closure_update constant text := 'WHERE npp_id = v_source_npp_id;';
+  closure_scope constant text := 'WHERE s.npp_id = v_source_npp_id';
+  closure_filter constant text := ' AND status IS DISTINCT FROM ''DA_BAN'';';
   insert_anchor constant text := '  IF TG_OP = ''INSERT'' THEN';
   update_anchor constant text := '  was_installed := OLD.npp_id IS NOT NULL';
   sale_rules constant text := $sale$
@@ -93,6 +97,15 @@ BEGIN
     IF position('''type'', ''VẬN HÀNH BỘ MÁY''' IN audit_def) = 0 THEN RAISE EXCEPTION 'MACHINE_AUDIT_SCHEMA_MISMATCH'; END IF;
     EXECUTE replace(audit_def, '''type'', ''VẬN HÀNH BỘ MÁY''',
       '''type'', CASE WHEN NEW.status = ''DA_BAN'' AND OLD.status <> ''DA_BAN'' THEN ''BÁN BỘ MÁY'' ELSE ''VẬN HÀNH BỘ MÁY'' END');
+  END IF;
+  -- Closure can involve several company-owned sets at the same point. Sold machines remain linked for maintenance.
+  IF position(closure_filter IN workflow_def) = 0 THEN
+    IF position(closure_update IN workflow_def) = 0 OR position(closure_scope IN workflow_def) = 0 THEN
+      RAISE EXCEPTION 'MACHINE_WITHDRAWAL_SCHEMA_MISMATCH';
+    END IF;
+    EXECUTE replace(
+      replace(workflow_def, closure_update, 'WHERE npp_id = v_source_npp_id' || closure_filter),
+      closure_scope, closure_scope || ' AND s.status IS DISTINCT FROM ''DA_BAN''');
   END IF;
   IF position('status = CASE WHEN status = ''DA_BAN'' THEN status' IN maintenance) = 0 THEN
     IF position(maintenance_anchor IN maintenance) = 0 THEN RAISE EXCEPTION 'MACHINE_MAINTENANCE_SCHEMA_MISMATCH'; END IF;

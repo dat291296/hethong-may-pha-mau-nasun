@@ -104,6 +104,13 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.system_sets WHERE set_code=warehouse AND region='Miền Nam' AND status='DA_BAN') THEN
     RAISE EXCEPTION 'SOLD_MACHINE_POINT_REGION_NOT_SYNCED';
   END IF;
+  PERFORM public.execute_equipment_workflow(gen_random_uuid()::text,'WITHDRAW',jsonb_build_object(
+    'setCode',prefix||'-N2','withdrawDate',day,'reason','Synthetic point closure',
+    'technicianId',actors->'technician'->>'sub','isDistributorClosure',true));
+  IF NOT EXISTS (SELECT 1 FROM public.system_sets WHERE set_code=installed AND npp_id=parent AND status='DA_BAN')
+     OR NOT EXISTS (SELECT 1 FROM public.system_sets WHERE set_code=prefix||'-N2' AND npp_id IS NULL AND status='TRONG_KHO') THEN
+    RAISE EXCEPTION 'POINT_CLOSURE_CHANGED_SOLD_MACHINE';
+  END IF;
   BEGIN
     UPDATE public.system_sets SET ownership='COMPANY' WHERE set_code=installed;
     RAISE EXCEPTION 'SALE_REVERSAL_ACCEPTED';
