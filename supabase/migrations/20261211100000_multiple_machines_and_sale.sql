@@ -62,9 +62,14 @@ DECLARE
   update_anchor constant text := '  was_installed := OLD.npp_id IS NOT NULL';
   sale_rules constant text := $sale$
   IF OLD.status = 'DA_BAN' THEN
-    IF (to_jsonb(NEW) - ARRAY['last_maintenance_date','next_maintenance_due','installation_photos','updated_at','record_version'])
+    IF (to_jsonb(NEW) - ARRAY['last_maintenance_date','next_maintenance_due','installation_photos','updated_at','record_version','region','province'])
        IS DISTINCT FROM
-       (to_jsonb(OLD) - ARRAY['last_maintenance_date','next_maintenance_due','installation_photos','updated_at','record_version']) THEN
+       (to_jsonb(OLD) - ARRAY['last_maintenance_date','next_maintenance_due','installation_photos','updated_at','record_version','region','province']) THEN
+      RAISE EXCEPTION 'SOLD_MACHINE_MAINTENANCE_ONLY' USING ERRCODE = '23514';
+    END IF;
+    IF (NEW.region, NEW.province) IS DISTINCT FROM (OLD.region, OLD.province)
+       AND NOT EXISTS (SELECT 1 FROM public.distributors buyer WHERE buyer.id = OLD.npp_id
+         AND (buyer.region, buyer.province) IS NOT DISTINCT FROM (NEW.region, NEW.province)) THEN
       RAISE EXCEPTION 'SOLD_MACHINE_MAINTENANCE_ONLY' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;

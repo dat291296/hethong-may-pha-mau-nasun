@@ -100,6 +100,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.system_sets WHERE set_code=warehouse AND last_maintenance_date=day AND status='DA_BAN') THEN
     RAISE EXCEPTION 'MAINTENANCE_CHANGED_SALE_STATUS';
   END IF;
+  UPDATE public.distributors SET region='Miền Nam' WHERE id=child;
+  IF NOT EXISTS (SELECT 1 FROM public.system_sets WHERE set_code=warehouse AND region='Miền Nam' AND status='DA_BAN') THEN
+    RAISE EXCEPTION 'SOLD_MACHINE_POINT_REGION_NOT_SYNCED';
+  END IF;
   BEGIN
     UPDATE public.system_sets SET ownership='COMPANY' WHERE set_code=installed;
     RAISE EXCEPTION 'SALE_REVERSAL_ACCEPTED';
