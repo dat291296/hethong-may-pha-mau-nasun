@@ -209,7 +209,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     return {
       isAssigned: true,
       setCode: displayEquipmentCode(assignedSet) || item.setCode || '—',
-      location: deviceLocation(item, assignedSet, fullCatalog.npps.find(point => point.id === assignedSet?.nppId))
+      location: deviceLocation(item, assignedSet, fullCatalog.npps.find(point => point.id === assignedSet?.nppId), { showRegion: false })
     };
   };
 

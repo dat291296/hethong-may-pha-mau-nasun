@@ -20,20 +20,21 @@ const replacement = process.argv.includes('--replacement');
 const security = process.argv.includes('--security');
 const deviceWarehouse = process.argv.includes('--device-warehouse');
 const equipmentCodes = process.argv.includes('--equipment-codes');
+const usedDeviceCondition = process.argv.includes('--used-device-condition');
 const machineSale = process.argv.includes('--multiple-machines-and-sale');
 const installationLifecycle = process.argv.includes('--installation-lifecycle');
-if ([auditOnly,operational,replacement,security,equipmentCodes,installationLifecycle,deviceWarehouse,machineSale].filter(Boolean).length > 1) throw new Error('Choose exactly one migration mode');
+if ([auditOnly,operational,replacement,security,equipmentCodes,installationLifecycle,deviceWarehouse,machineSale,usedDeviceCondition].filter(Boolean).length > 1) throw new Error('Choose exactly one migration mode');
 const lifecycleMigrations = [
   'migrations/20261209100000_one_set_per_installation_point.sql',
   'migrations/20261209110000_installation_lifecycle.sql',
   'migrations/20261209120000_edit_installation_point_types.sql',
   'migrations/20261209130000_withdrawal_warehouse_selection.sql',
 ];
-const migrations = machineSale ? ['migrations/20261211100000_multiple_machines_and_sale.sql'] : deviceWarehouse ? ['migrations/20261210100000_loose_device_warehouse.sql'] : installationLifecycle ? lifecycleMigrations : equipmentCodes ? ['migrations/20261203090000_equipment_management_codes.sql'] : security ? ['migrations/20261020082117_session_upload_privilege_hardening.sql'] : replacement ? ['migrations/20261019074616_equipment_replacement_history.sql'] : operational ? ['migrations/20261017075603_roadmap_operational_integrity.sql'] : auditOnly ? ['audit_logs_append_only.sql'] : ['sensitive_action_reauthentication.sql', 'technical_document_uploads_migration.sql',
+const migrations = usedDeviceCondition ? ['migrations/20261211120000_used_device_condition.sql'] : machineSale ? ['migrations/20261211100000_multiple_machines_and_sale.sql'] : deviceWarehouse ? ['migrations/20261210100000_loose_device_warehouse.sql'] : installationLifecycle ? lifecycleMigrations : equipmentCodes ? ['migrations/20261203090000_equipment_management_codes.sql'] : security ? ['migrations/20261020082117_session_upload_privilege_hardening.sql'] : replacement ? ['migrations/20261019074616_equipment_replacement_history.sql'] : operational ? ['migrations/20261017075603_roadmap_operational_integrity.sql'] : auditOnly ? ['audit_logs_append_only.sql'] : ['sensitive_action_reauthentication.sql', 'technical_document_uploads_migration.sql',
   'technical_storage_recent_auth.sql', 'device_edit_atomic.sql', 'optional_device_serial.sql', 'account_npp_integrity.sql', 'technician_region_write_migration.sql', 'technician_national_read_admin_session.sql', 'trusted_session_revocation.sql', 'revoked_session_write_guard.sql'];
 // Legacy entry points reapply their authorization contract. Additive DDL must
 // preserve the deployed policies, including later regional read migrations.
-if (!equipmentCodes && !installationLifecycle && !deviceWarehouse && !machineSale) {
+if (!equipmentCodes && !installationLifecycle && !deviceWarehouse && !machineSale && !usedDeviceCondition) {
   if (!migrations.includes('migrations/20261020082117_session_upload_privilege_hardening.sql')) migrations.push('migrations/20261020082117_session_upload_privilege_hardening.sql');
   migrations.push('migrations/20261028015716_security_upgrade_canonical_guards.sql');
   migrations.push('migrations/20261028063410_security_upgrade_internal_rate_limit_grants.sql');
@@ -108,11 +109,14 @@ const saleVerification = staging && machineSale
   ? '\nSAVEPOINT sale_fixture;\n' + await readFile('scripts/verify-machine-sale.rollback.sql', 'utf8')
     + '\nROLLBACK TO SAVEPOINT sale_fixture;\n'
   : '';
+const conditionVerification = staging && usedDeviceCondition
+  ? '\n' + await readFile('scripts/verify-used-device-condition.sql', 'utf8')
+  : '';
 const child = spawn('psql', ['--dbname=' + destination.href, '-X', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  env: { ...process.env, PGSSLMODE: 'require' }, stdio: ['pipe', 'ignore', (deviceWarehouse || machineSale) ? 'pipe' : 'ignore'],
+  env: { ...process.env, PGSSLMODE: 'require' }, stdio: ['pipe', 'ignore', (deviceWarehouse || machineSale || usedDeviceCondition) ? 'pipe' : 'ignore'],
 });
 child.stdin.on('error', () => {});
-if (deviceWarehouse || machineSale) {
+if (deviceWarehouse || machineSale || usedDeviceCondition) {
   let diagnostics = '';
   child.stderr.on('data', chunk => { if (diagnostics.length < 12000) diagnostics += String(chunk); });
   child.on('exit', code => {
@@ -144,7 +148,7 @@ SELECT EXISTS (
 ${migrationSql}
 \endif
 ` : migrationSql;
-child.stdin.end(((deviceWarehouse || machineSale) ? (staging ? '\\set VERBOSITY terse\n' : '\\set VERBOSITY verbose\n') : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + saleVerification + auditVerification + securityContract + verify);
+child.stdin.end(((deviceWarehouse || machineSale || usedDeviceCondition) ? (staging ? '\\set VERBOSITY terse\n' : '\\set VERBOSITY verbose\n') : '') + snapshot + stagingMigrationSql + lifecycleVerification + warehouseVerification + saleVerification + conditionVerification + auditVerification + securityContract + verify);
 await new Promise((accept, reject) => {
   child.on('error', () => reject(new Error('PostgreSQL client unavailable')));
   child.on('exit', code => code === 0 ? accept() : reject(new Error('Production migration failed; transaction rolled back. Review schema prerequisites.')));

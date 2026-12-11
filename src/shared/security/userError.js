@@ -50,6 +50,9 @@ export function userErrorMessage(error, fallback = 'Chưa thực hiện được
   if (error?.code === '42501' && error.message === 'FORBIDDEN_WAREHOUSE_REGION') return 'Chỉ quản trị viên được chọn kho nhận khác miền của bộ máy.';
   if (error?.code === '23514' && Object.hasOwn(LIFECYCLE_ERRORS, error.message)) return LIFECYCLE_ERRORS[error.message];
 
+  if (error?.code === '23514' && /(?:dispensers|mixers|printers)_status_check/.test(error.message || '')) {
+    return 'Tình trạng thiết bị chưa được máy chủ chấp nhận. Giữ bản nháp và cập nhật danh mục tình trạng thiết bị trước khi lưu lại.';
+  }
   if (MESSAGES[error?.code]) return MESSAGES[error.code];
   // Provider errors can contain SQL, identifiers and submitted values.
   if (error?.code || error?.details || error?.hint || error?.status) return fallback;

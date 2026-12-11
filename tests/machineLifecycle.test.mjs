@@ -75,3 +75,15 @@ test('C2 can save a custom point name or keep the existing unnamed fallback', ()
   assert.equal(installationPointName({ pointType: 'C2' }), 'Điểm C2');
   assert.equal(installationPointName({ pointType: 'NPP', name: '  NPP Minh Phát  ' }), 'NPP Minh Phát');
 });
+
+test('inventory locations show only the point name and retain the warehouse name', () => {
+  const options = { showRegion: false };
+  const set = { status: 'DA_LAP_DAT', region: 'Miền Bắc', nppName: 'Tên điểm cũ' };
+  for (const pointType of ['NPP', 'C2', 'DEALER']) {
+    const point = { name: 'Điểm pha màu', region: 'Miền Bắc', pointType };
+    assert.equal(machineLocation(set, point, options), point.name);
+    assert.equal(deviceLocation({}, set, point, options), point.name);
+  }
+  assert.equal(machineLocation(set, null, options), set.nppName);
+  assert.equal(deviceLocation({}, { status: 'TRONG_KHO', region: 'Miền Nam' }, null, options), 'Kho miền Nam');
+});

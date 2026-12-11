@@ -1,6 +1,6 @@
 import { normalizeRegion } from '../../../shared/workspace/regions.js';
 
-export const isSoldMachine = machine => machine?.ownership === 'CUSTOMER';
+export const isSoldMachine = machine => machine?.ownership === 'CUSTOMER' || machine?.status === 'DA_BAN';
 
 export const equipmentSlots = {
   dispensers: 'dispenserId', mixers: 'mixerId', computers: 'computerId', printers: 'printerId',
