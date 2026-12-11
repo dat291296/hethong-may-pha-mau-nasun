@@ -428,7 +428,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
           .slice(nppPage.start, nppPage.end)
           .map((npp) => {
           const linkedSets = systemSetsReady ? setsByNppId.get(String(npp.id)) || [] : [];
-          const assignedSets = systemSetsReady ? linkedSets.filter(set => !['DA_THU_HOI', 'TRONG_KHO'].includes(set.status)) : [];
+          const assignedSets = systemSetsReady ? linkedSets.filter(set => !isSoldMachine(set) && !['DA_THU_HOI', 'TRONG_KHO'].includes(set.status)) : [];
           const soldCount = linkedSets.filter(isSoldMachine).length;
           const hasMissingLayout = slotDispensers && assignedSets.some(machine => {
             const device = colorantDevice(machine, slotDispensers);

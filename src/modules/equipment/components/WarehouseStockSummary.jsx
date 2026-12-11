@@ -3,6 +3,7 @@ import { normalizeRegion } from '../../../shared/workspace/regions.js';
 import { displayEquipmentCode } from '../lib/equipmentCodes.js';
 import { WAREHOUSE_REGIONS, warehouseLabel } from '../lib/machineLifecycle.js';
 import { stockDeviceCondition } from '../lib/stockDeviceCondition.js';
+import { isUnknownSerial } from '../lib/deviceSerial.js';
 import './warehouseStockSummary.css';
 
 const categories = [
@@ -25,6 +26,13 @@ function ConditionBadge({ status }) {
   return <span className={`warehouse-condition warehouse-condition-${key}`}>{label}</span>;
 }
 
+function StockCode({ code, isComputer, value }) {
+  return <span className="warehouse-stock-identity">
+    <strong>{code}</strong>
+    <span>{isComputer ? value || 'Chưa rõ loại máy' : isUnknownSerial(value) ? 'Chưa có seri' : `Seri: ${value}`}</span>
+  </span>;
+}
+
 function SetContents({ item, deviceIndex }) {
   return <div className="warehouse-stock-set">
     <div className="warehouse-stock-region">
@@ -39,9 +47,13 @@ function SetContents({ item, deviceIndex }) {
       {setSlots.map(([table, slot, label]) => {
         const id = item[slot];
         const device = deviceIndex[table]?.get(id);
+        const isComputer = table === 'computers';
+        const serialField = slot.replace(/Id$/, 'Serial');
+        const detail = isComputer ? device ? device.type : item.computerType
+          : device ? device.serial : item[serialField];
         return <li key={slot}>
           <span>{label}</span>
-          <strong>{device ? displayEquipmentCode(device) : id || 'Chưa liên kết'}</strong>
+          <StockCode code={device ? displayEquipmentCode(device) : id || 'Chưa liên kết'} isComputer={isComputer} value={detail} />
           {table !== 'computers' && id && <ConditionBadge status={device?.status} />}
         </li>;
       })}
@@ -93,7 +105,8 @@ function WarehouseCard({ category, items, deviceIndex, region: selectedRegion, a
           {isSet ? rows.map(item => <SetContents key={item.setCode} item={item} deviceIndex={deviceIndex} />)
             : rows.length > 0 && <div className="warehouse-stock-codes" tabIndex={rows.length > 8 ? 0 : undefined} aria-label={rows.length > 8 ? `Mã thiết bị · ${warehouseLabel(region)}` : undefined}>
             {rows.map(item => <span className="warehouse-stock-code" key={item.id}>
-              {displayEquipmentCode(item)}
+              <StockCode code={displayEquipmentCode(item)} isComputer={category.key === 'computers'}
+                value={category.key === 'computers' ? item.type : item.serial} />
               {showCondition && <ConditionBadge status={item.status} />}
             </span>)}
           </div>}

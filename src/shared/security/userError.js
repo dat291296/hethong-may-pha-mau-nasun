@@ -30,6 +30,11 @@ const MESSAGES = Object.freeze({
   'PGRST202': 'Hệ thống chưa sẵn sàng cho thao tác này. Liên hệ quản trị viên.',
 });
 const LIFECYCLE_ERRORS = {
+  INVALID_MACHINE_SALE: 'Chỉ ghi nhận bán máy đang lắp hoặc bộ trong kho đã sẵn sàng. Bộ đang lắp phải giữ nguyên điểm.',
+  INVALID_MACHINE_BUYER: 'Chọn NPP hoặc C2 đang hợp tác làm bên mua.',
+  FORBIDDEN_MACHINE_SALE: 'Bạn không có quyền ghi nhận bán ở miền của bộ máy hoặc bên mua.',
+  SOLD_MACHINE_MAINTENANCE_ONLY: 'Máy đã bán chỉ được theo dõi bảo dưỡng.',
+
   INVALID_WITHDRAWAL_WAREHOUSE: 'Chọn kho miền Bắc, Trung hoặc Nam nhận bộ máy.',
   POINT_HAS_CHILD_C2: 'Điểm này còn C2 trực thuộc. Cập nhật NPP chủ quản của các C2 trước.',
   DEALER_HAS_CURRENT_MACHINE: 'Đại lý bán lẻ chưa được gắn bộ máy. Chuyển hoặc thu hồi bộ hiện tại trước khi đổi loại điểm.',
@@ -44,9 +49,7 @@ export function userErrorMessage(error, fallback = 'Chưa thực hiện được
   if (error?.code === '42501' && error.message === 'DEVICE_WAREHOUSE_ADMIN_REQUIRED') return 'Chỉ quản trị viên được đổi kho của thiết bị rời.';
   if (error?.code === '42501' && error.message === 'FORBIDDEN_WAREHOUSE_REGION') return 'Chỉ quản trị viên được chọn kho nhận khác miền của bộ máy.';
   if (error?.code === '23514' && Object.hasOwn(LIFECYCLE_ERRORS, error.message)) return LIFECYCLE_ERRORS[error.message];
-  if (error?.code === '23505' && error.message?.includes('system_sets_one_current_per_point_uidx')) {
-    return 'Điểm lắp đã có bộ máy. Tải lại danh sách và chọn điểm còn trống.';
-  }
+
   if (MESSAGES[error?.code]) return MESSAGES[error.code];
   // Provider errors can contain SQL, identifiers and submitted values.
   if (error?.code || error?.details || error?.hint || error?.status) return fallback;

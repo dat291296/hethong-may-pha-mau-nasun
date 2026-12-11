@@ -25,9 +25,9 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                   </div>
 
                   {assemblyError && <p className="resource-error" role="alert">{assemblyError}</p>}
-                  {existingNppSets.length > 0 && <div className="repair-missing-fields" role="alert">
+                  {existingNppSets.length > 0 && <div className="resource-muted">
                     <strong>{newSetData.nppName} đã có {existingNppSets.length} bộ máy: {existingNppSets.map(displayEquipmentCode).join(', ')}</strong>
-                    <p>Mỗi điểm chỉ có một bộ máy. Chọn điểm còn trống hoặc ghép bộ vào kho.</p>
+                    <p>Bộ mới sẽ được thêm vào cùng điểm lắp.</p>
                   </div>}
                   {/* NPP Selector & Set Code */}
                   <div className="responsive-form-grid" style={{ marginBottom: '12px' }}>
@@ -299,7 +299,7 @@ export default function AssemblyDialog({ assembling, assemblyDraft, assemblyErro
                 </div>
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={closeAssembly} disabled={assembling}>Hủy Bỏ</button>
-                  <button type="submit" className="btn btn-primary" disabled={assembling || Boolean(assemblyDraft.existing) || existingNppSets.length > 0}>Xác Nhận Tạo Bộ Combo</button>
+                  <button type="submit" className="btn btn-primary" disabled={assembling || Boolean(assemblyDraft.existing)}>Xác Nhận Tạo Bộ Combo</button>
                 </div>
               </form>
             </div>

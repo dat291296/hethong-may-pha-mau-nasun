@@ -8,7 +8,7 @@ import { pageWindow } from '../../../shared/data-access/pageWindow.js';
 import { filterAssetSets, filterAssetDevices, naturalAssetOrder } from '../lib/assetFilters.js';
 import AssetInventoryTables from './AssetInventoryTables.jsx';
 import { userErrorMessage } from '../../../shared/security/userError.js';
-import { assignedSetsForNpp, assertInstallationPointAvailable } from '../lib/assemblyGuard.js';
+import { assignedSetsForNpp } from '../lib/assemblyGuard.js';
 import { isUnknownSerial } from '../lib/deviceSerial.js';
 import { STABILIZER_NPP, normalizeStabilizerChoice } from '../lib/stabilizer.js';
 import { summarizeInventory, nextWarehouseId, inventoryLinkIssues } from '../lib/inventorySummary.js';
@@ -491,7 +491,6 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     e.preventDefault();
     if(assemblingRef.current || assemblyDraft.existing)return;
     setAssemblyError('');
-    try {assertInstallationPointAvailable(systemSets,newSetData.nppId);} catch(error){setAssemblyError(userErrorMessage(error));return;}
     if (!newSetData.dispenserId || !newSetData.mixerId || !newSetData.computerId || !newSetData.printerId) {
       alert('Vui lòng chọn đủ 4 thiết bị: 1 Máy Chiết + 1 Máy Lắc + 1 Máy Tính + 1 Máy In QL700!');
       return;
@@ -690,6 +689,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
       region: set.region || '',
       province: set.province || '',
       status: set.status || 'TRONG_KHO',
+      saleBuyerId: set.nppId || '',
       stabilizer: normalizeStabilizerChoice(set.stabilizer),
       technician: set.technician || ((user && ['admin', 'manager', 'technician', 'qc'].includes(user.role)) ? (user.name || user.full_name) : (qcUsers[0]?.name || '')),
       salesperson: set.salesperson || targetNpp?.salesperson || '',
@@ -715,9 +715,29 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
     if (!editingSet || setSavingRef.current || setDraft.existing) return;
     setSavingRef.current=true;setSetSaving(true);
     try {
-      const result=await onEditSet(editingSet.setCode, { ...editSetFormData, stabilizer: normalizeStabilizerChoice(editSetFormData.stabilizer) });
+      const selling = editSetFormData.status === 'DA_BAN';
+      if (selling) {
+        const buyer = fullCatalog.npps.find(point => point.id === editSetFormData.saleBuyerId);
+        if (!buyer) throw new Error('Chọn NPP hoặc C2 đã mua bộ máy.');
+        const confirmed = await confirmAction(
+          `Ghi nhận bộ ${displayEquipmentCode(editingSet)} đã bán cho ${buyer.name} và chuyển sang mục Bảo dưỡng?`,
+          { title: 'Xác nhận đã bán', confirmLabel: 'Ghi nhận đã bán' },
+        );
+        if (!confirmed) return;
+      }
+      const result = await onEditSet(editingSet.setCode, selling ? {
+        status: 'DA_BAN', ownership: 'CUSTOMER', nppId: editSetFormData.saleBuyerId,
+        expectedRevision: editSetFormData.expectedRevision,
+      } : { ...editSetFormData, stabilizer: normalizeStabilizerChoice(editSetFormData.stabilizer) });
+      if (selling) {
+        setSelectedSetDetails(null);
+        setInventoryView('sold');
+        resetFilters();
+        onWorkspaceRegionChange('ALL');
+        setSearchTerm(editingSet.setCode);
+      }
       await setDraft.clear().catch(()=>console.warn('[SystemSet] Draft cleanup failed'));
-      alert(result?.queued?'Đã lưu trên thiết bị, chờ đồng bộ.':'Đã lưu thông tin bộ máy.');
+      alert(selling ? 'Đã ghi nhận bán. Bộ máy đã chuyển sang mục Bảo dưỡng.' : result?.queued ? 'Đã lưu trên thiết bị, chờ đồng bộ.' : 'Đã lưu thông tin bộ máy.');
       setEditingSet(null);
     } catch (err) {
       console.error('Lỗi khi lưu bộ máy:', err);
@@ -941,7 +961,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
         {showAddDeviceModal && <StockDeviceDialog addDeviceCategory={addDeviceCategory} addFormData={addFormData} closeStockEditor={closeStockEditor} handleAddDeviceSubmit={handleAddDeviceSubmit} isSavingDevice={isSavingDevice} modelOptions={modelOptions} setAddFormData={setAddFormData} setScanTargetField={setScanTargetField} setShowScanSerialModal={setShowScanSerialModal} showAddDeviceModal={showAddDeviceModal} stockDraft={stockDraft} />}
         {editingDevice && <DeviceEditDialog canSetWarehouse={canSetDeviceWarehouse(user, editingDevice.data, editingDevice.category, fullCatalog.systemSets)} closeDeviceEditor={closeDeviceEditor} deviceDraft={deviceDraft} editFormData={editFormData} editingDevice={editingDevice} handleEditSubmit={handleEditSubmit} isSavingDevice={isSavingDevice} modelOptions={modelOptions} selectedSetDetails={selectedSetDetails} setEditFormData={setEditFormData} setScanTargetField={setScanTargetField} setShowScanSerialModal={setShowScanSerialModal} systemSets={systemSets} />}
         {showAssembleModal && <AssemblyDialog assembling={assembling} assemblyDraft={assemblyDraft} assemblyError={assemblyError} closeAssembly={closeAssembly} computers={computers} dispensers={dispensers} existingNppSets={existingNppSets} handleAssembleSubmit={handleAssembleSubmit} handleOpenAddDevice={handleOpenAddDevice} handleRemoveNewSetPhoto={handleRemoveNewSetPhoto} handleUploadNewSetPhotos={handleUploadNewSetPhotos} isMissingSerial={isMissingSerial} mixers={mixers} naturalSortCode={naturalAssetOrder} newSetData={newSetData} nppSearchTerm={nppSearchTerm} npps={npps} printers={printers} qcUsers={qcUsers} setNewSetData={setNewSetData} setNppSearchTerm={setNppSearchTerm} setSelectedPhotoViewer={setSelectedPhotoViewer} setShowAssembleModal={setShowAssembleModal} showAssembleModal={showAssembleModal} />}
-        {editingSet && <SystemSetEditDialog closeSetEditor={closeSetEditor} editNppSearchTerm={editNppSearchTerm} editSetFormData={editSetFormData} editingSet={editingSet} handleEditSetSubmit={handleEditSetSubmit} handleRemoveEditSetPhoto={handleRemoveEditSetPhoto} handleUploadEditSetPhotos={handleUploadEditSetPhotos} isSavingDevice={isSavingDevice} npps={npps} qcUsers={qcUsers} selectedSetDetails={selectedSetDetails} setDraft={setDraft} setEditNppSearchTerm={setEditNppSearchTerm} setEditSetFormData={setEditSetFormData} setSaving={setSaving} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
+        {editingSet && <SystemSetEditDialog closeSetEditor={closeSetEditor} editNppSearchTerm={editNppSearchTerm} editSetFormData={editSetFormData} editingSet={editingSet} handleEditSetSubmit={handleEditSetSubmit} handleRemoveEditSetPhoto={handleRemoveEditSetPhoto} handleUploadEditSetPhotos={handleUploadEditSetPhotos} isSavingDevice={isSavingDevice} npps={npps} salePoints={fullCatalog.npps.filter(point => canEditRegion(user, point.region))} qcUsers={qcUsers} selectedSetDetails={selectedSetDetails} setDraft={setDraft} setEditNppSearchTerm={setEditNppSearchTerm} setEditSetFormData={setEditSetFormData} setSaving={setSaving} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
         {selectedPhotoViewer && <AssetPhotoLightbox selectedPhotoViewer={selectedPhotoViewer} setSelectedPhotoViewer={setSelectedPhotoViewer} />}
         {inventoryView === 'managed' && selectedSetDetails && !isSoldMachine(selectedSetDetails) && !editingDevice && !editingSet && !replacement && <MachineProfileDialog auditLogs={auditLogs} points={npps} auditHistoryError={auditHistoryError} auditHistoryLoading={auditHistoryLoading} onSaveSlots={onSaveSlots} can={can} computers={computers} dispensers={dispensers} editingDevice={editingDevice} editingSet={editingSet} getSetPhotos={getSetPhotos} handleOpenEditDevice={handleOpenEditDevice} handleOpenEditSet={handleOpenEditSet} machineProfile={machineProfile} mixers={mixers} onReplaceEquipment={onReplaceEquipment} printers={printers} profileTab={profileTab} replacementEvents={replacementEvents} replacementHistoryError={replacementHistoryError} selectedSetDetails={selectedSetDetails} setProfileTab={setProfileTab} setReplacement={setReplacement} setSelectedPhotoViewer={setSelectedPhotoViewer} setSelectedSetDetails={setSelectedSetDetails} systemSets={systemSets} user={user} />}
         {replacement && <EquipmentReplacementDialog
