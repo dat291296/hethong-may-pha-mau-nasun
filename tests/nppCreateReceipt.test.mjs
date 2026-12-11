@@ -58,6 +58,13 @@ test('duplicate response accepts the same write but preserves mismatches for rev
   assert.equal((await readNppCreateReceipt(db.run, payload)).data, null);
 });
 
+test('empty write receipt cannot clear a queued creation', async () => {
+  const db = fakeDatabase({ insertResult: { data: [], error: null }, savedRow: null });
+  const result = await createNppWithReceipt(db.run, payload);
+  assert.equal(result.error.code, 'QUERY_TIMEOUT');
+  assert.deepEqual(db.requests, ['insert', 'read']);
+});
+
 test('deferred review is limited to ambiguous NPP creates', () => {
   assert.equal(canVerifyDeferredNppCreate({ action: 'ADD_NPP', status: 'dead_letter', lastErrorCode: 'QUERY_TIMEOUT' }), true);
   assert.equal(canVerifyDeferredNppCreate({ action: 'ADD_NPP', status: 'needs_review', lastErrorCode: '42501' }), false);

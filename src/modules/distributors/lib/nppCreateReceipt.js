@@ -29,12 +29,14 @@ export async function createNppWithReceipt(runQuery, payload) {
   const result = await runQuery(client =>
     client.from('distributors').insert(payload).select('id,npp_code,updated_at'),
   );
-  if (!isTransientMutationError(result.error) && result.error?.code !== '23505') return result;
+  if (!result.error && result.data?.length === 1 && result.data[0].id === payload.id) return result;
+  const error = result.error || { code: 'QUERY_TIMEOUT', outcomeUnknown: true };
+  if (!isTransientMutationError(error) && error.code !== '23505') return result;
 
   const receipt = await readNppCreateReceipt(runQuery, payload);
   if (receipt.data) return { data: [receipt.data], error: null };
   if (receipt.error?.code === 'WRITE_CONFLICT') return receipt;
-  return result;
+  return { data: null, error };
 }
 
 export function canVerifyDeferredNppCreate(item) {
