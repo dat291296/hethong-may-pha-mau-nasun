@@ -1,3 +1,4 @@
+import { isSoldMachine } from '../../equipment/lib/assetOwnership.js';
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { assignedSetsForNpp } from '../../equipment/lib/assemblyGuard.js';
 import { normalizeRegion } from '../../../shared/workspace/regions.js';
@@ -38,9 +39,7 @@ export default function WorkflowModal({
     ? npps.filter(n => n.region === myRegion) 
     : npps;
 
-  const filteredSets = isRegionRestricted
-    ? systemSets.filter(s => s.region === myRegion)
-    : systemSets;
+  const filteredSets = systemSets.filter(set => !isSoldMachine(set) && (!isRegionRestricted || set.region === myRegion));
   // Common states
   const [selectedSetCode, setSelectedSetCode] = useState('');
   const [requestedWarehouse, setRequestedWarehouse] = useState('');
@@ -150,6 +149,7 @@ export default function WorkflowModal({
       return;
     }
 
+    if (isSoldMachine(selectedSet)) throw new Error('Máy đã bán chỉ theo dõi bảo dưỡng.');
     if (mode === 'INSTALL') {
       if (!selectedSetCode || !targetNppId) {
         alert('Vui lòng chọn đầy đủ Bộ máy và Nhà Phân Phối!');

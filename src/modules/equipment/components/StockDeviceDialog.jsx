@@ -87,6 +87,7 @@ export default function StockDeviceDialog({ addDeviceCategory, addFormData, clos
                   <label className="form-label">Tình Trạng Kỹ Thuật</label>
                   <select className="form-select" value={addFormData.status} onChange={e => setAddFormData({ ...addFormData, status: e.target.value })}>
                     <option value="Mới 100%">Mới 100%</option>
+                        {addDeviceCategory !== 'computer' && <option value="Đã qua sử dụng">Đã qua sử dụng</option>}
                     <option value="Đang chạy tốt">Đang chạy tốt</option>
                     {addDeviceCategory === 'computer' && (
                       <>

@@ -28,7 +28,7 @@ function AssetLocation({ set, point }) {
   </>;
 }
 
-export default function AssetInventoryTables({ onResetFilters, activeSubTab, computers, filteredSets, points = [], getAssignedInfo, getPaginatedList, getSetPhotos, handleDeleteDevice, handleDeleteSet, handleOpenEditDevice, handleOpenEditSet, incompleteSystemSets, looseInventoryGroups, printers, renderIssuedSerial, renderPaginationBar, setSelectedPhotoViewer, setSelectedSetDetails, sortedComputers, sortedDispensers, sortedMixers, sortedPrinters, hasNextPage = false, loadNextPage, onRequestRepair, canCreateRepair = false }) {
+export default function AssetInventoryTables({ onResetFilters, activeSubTab, computers, filteredSets, points = [], getAssignedInfo, getPaginatedList, getSetPhotos, handleDeleteDevice, handleDeleteSet, handleOpenEditDevice, handleOpenEditSet, incompleteSystemSets, printers, renderIssuedSerial, renderPaginationBar, setSelectedPhotoViewer, setSelectedSetDetails, sortedComputers, sortedDispensers, sortedMixers, sortedPrinters, hasNextPage = false, loadNextPage, onRequestRepair, canCreateRepair = false }) {
   const pointById = useMemo(() => new Map(points.map(point => [point.id, point])), [points]);
   const computerById = useMemo(() => new Map((computers || []).map(computer => [computer.id, computer])), [computers]);
   const printerById = useMemo(() => new Map((printers || []).map(printer => [printer.id, printer])), [printers]);
@@ -54,20 +54,6 @@ export default function AssetInventoryTables({ onResetFilters, activeSubTab, com
   return (<>{count === 0 && <EmptyState title="Chưa có thiết bị phù hợp" description="Bỏ bộ lọc hoặc chọn Thêm thiết bị để ghi nhận máy trong kho." onAction={onResetFilters} />}{/* VIEW 1: COMBO SETS MANAGEMENT */}
       {activeSubTab === 'comboSets' && (
         <div className="glass-panel" style={{ padding: '20px' }}>
-          <details style={{ padding: '14px', marginBottom: '16px', border: '1px solid rgba(245,158,11,0.35)', borderRadius: '10px', background: 'rgba(245,158,11,0.08)' }}>
-            <summary className="inventory-disclosure">Thiết bị rời chưa ghép · {looseInventoryGroups.reduce((count, group) => count + group.items.length, 0)}</summary>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px', marginTop: '12px' }}>
-              {looseInventoryGroups.map(group => (
-                <div key={group.key} style={{ padding: '10px', borderRadius: '8px', background: 'rgba(15,23,42,0.55)', borderLeft: `3px solid ${group.color}` }}>
-                  <div style={{ fontSize: '0.78rem', fontWeight: '800', color: group.color }}>{group.icon} {group.label}: {group.items.length}</div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
-                    {group.items.length === 0 ? 'Không có thiết bị lẻ' : group.items.slice(0, 4).map(item => <div key={item.id}>• {group.getName(item)} · {warehouseLabel(item.region)}</div>)}
-                    {group.items.length > 4 && <div>+ {group.items.length - 4} thiết bị khác</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </details>
           {incompleteSystemSets.length > 0 && (
             <div style={{ padding: '12px 14px', marginBottom: '16px', border: '1px solid rgba(239,68,68,0.45)', borderRadius: '10px', background: 'rgba(239,68,68,0.10)', color: '#fecaca', fontSize: '0.8rem' }}>
               <strong>⚠️ {incompleteSystemSets.length} bộ máy thiếu dữ liệu cần bổ sung khi đi NPP/bảo dưỡng.</strong>

@@ -1,3 +1,4 @@
+import { isSoldMachine } from '../modules/equipment/lib/assetOwnership.js';
 import './workspaceDesign.css';
 import { useVietnamDate } from '../shared/hooks/useVietnamDate.js';
 import { calendarDaysUntil } from '../shared/utils/dateUtils.js';
@@ -398,6 +399,11 @@ function AppWorkspace() {
   const navigateMain = tab => { setWorkspaceFilter('ALL'); setGlobalSearch(''); setActiveTab(tab); };
   const navigateWorkspace = (tab, query = '', filter = 'ALL') => { setGlobalSearch(query); setWorkspaceFilter(filter); setActiveTab(tab); };
   const rememberMachineProfile = (machine,tab='equipment') => setMachineProfileReturn({ machine: { id: machine.id, setCode: machine.setCode, tab }, search: globalSearch, filter: workspaceFilter });
+  const openMachineWorkspace = (machine, tab = 'equipment') => {
+    if (isSoldMachine(machine)) setMachineProfileReturn(null);
+    else rememberMachineProfile(machine, tab);
+    navigateWorkspace('assets', machine.setCode);
+  };
   const returnToMachineProfile = () => { if (machineProfileReturn) navigateWorkspace('assets', machineProfileReturn.search, machineProfileReturn.filter); };
   const requestMachineRepair = (machine,tab) => { rememberMachineProfile(machine,tab); setPrefilledRepairData({ assetCode:machine.dispenserId||'', nppId: machine.nppId, nppName: machine.nppName, machineModel: machine.dispenserModel, serialNumber: machine.dispenserSerial, productCategory: 'Máy chiết' }); navigateWorkspace('repairs'); };
 
@@ -1057,12 +1063,12 @@ function AppWorkspace() {
               setWorkspaceFilter('ALL');
             }}>{value === 'ALL' ? 'Tất cả hãng' : value.toUpperCase()}</button>)}
           </div>}
-          {!['dashboard', 'npp', 'users', 'adminChanges', 'techHandbook', 'profile', 'syncLog', 'offline', 'appSettings'].includes(activeTab) && <RegionalWorkspaceBar user={user} region={workspaceRegion} onChange={setWorkspaceRegion} counts={regionCounts} />}
+          {!['dashboard', 'npp', 'users', 'adminChanges', 'techHandbook', 'profile', 'syncLog', 'offline', 'appSettings', 'assets'].includes(activeTab) && <RegionalWorkspaceBar user={user} region={workspaceRegion} onChange={setWorkspaceRegion} counts={regionCounts} />}
           {startupIncomplete && <aside className="startup-data-status">
             <span role="status">{startupUnavailable ? 'Một số phần chưa có dữ liệu trên thiết bị.' : 'Đang tải các phần dữ liệu còn lại…'}</span>
             {startupUnavailable && navigator.onLine && <button type="button" className="btn btn-secondary btn-sm" disabled={nppsLoading || assetsLoading || repairsLoading} onClick={refreshStartup}>Thử tải lại</button>}
           </aside>}
-          <WorkspaceRegionContext.Provider value={workspaceRegion}><ErrorBoundary key={`${regionalIdentity}:${workspaceRegion}:${brand}:${activeTab}`} fallback={({ reset }) => <section role="alert" className="glass-panel" style={{ margin: '28px auto', maxWidth: 720, padding: 24 }}><h2>Không tải được màn hình này</h2><p>Phần dữ liệu đã lưu trên thiết bị vẫn được giữ nguyên. Thử tải lại module hoặc chuyển sang màn hình khác.</p><button type="button" className="btn btn-primary" onClick={reset}>Thử lại</button></section>}><Suspense key={`${regionalIdentity}:${workspaceRegion}`} fallback={<ModuleLoadingSkeleton type={activeTab} />}>
+          <WorkspaceRegionContext.Provider value={workspaceRegion}><ErrorBoundary key={`${regionalIdentity}:${activeTab === 'assets' ? '' : workspaceRegion}:${brand}:${activeTab}`} fallback={({ reset }) => <section role="alert" className="glass-panel" style={{ margin: '28px auto', maxWidth: 720, padding: 24 }}><h2>Không tải được màn hình này</h2><p>Phần dữ liệu đã lưu trên thiết bị vẫn được giữ nguyên. Thử tải lại module hoặc chuyển sang màn hình khác.</p><button type="button" className="btn btn-primary" onClick={reset}>Thử lại</button></section>}><Suspense key={`${regionalIdentity}:${activeTab === 'assets' ? '' : workspaceRegion}`} fallback={<ModuleLoadingSkeleton type={activeTab} />}>
           {machineProfileReturn && ['repairs', 'maintenance'].includes(activeTab) && (
             <div className="glass-panel" style={{ padding: 12, marginBottom: 16 }}>
               <button className="btn btn-secondary" onClick={() => navigateWorkspace('assets', machineProfileReturn.search, machineProfileReturn.filter)}>← Quay lại hồ sơ máy {machineProfileReturn.machine.setCode}</button>
@@ -1077,7 +1083,7 @@ function AppWorkspace() {
               dataReady={workDataReady}
               pointsReady={nppsReady}
               attentionSets={scopedUnstabilizedAlerts}
-              onOpenMachineProfile={machine => { rememberMachineProfile(machine, 'equipment'); navigateWorkspace('assets', machine.setCode); }}
+              onOpenMachineProfile={machine => openMachineWorkspace(machine)}
               npps={regionalData.npps}
               teamUsers={qcUsers}
               onNavigate={navigateWorkspace}
@@ -1090,7 +1096,7 @@ function AppWorkspace() {
           {activeTab === 'dashboard' && (
             <Dashboard
               onRegionChange={user.role === 'technician' ? undefined : setWorkspaceRegion}
-              onOpenMachineProfile={machine => { rememberMachineProfile(machine, 'lifecycle'); navigateWorkspace('assets', machine.setCode); }}
+              onOpenMachineProfile={machine => openMachineWorkspace(machine, 'lifecycle')}
               nppsReady={nppsReady}
               machinesReady={machinesReady}
               inventoryReady={assetSummaryReady}
@@ -1146,7 +1152,7 @@ function AppWorkspace() {
               onOpenQrScan={() => { setQrScanError(''); setShowQrScanner(true); }}
               onReissueQrToken={reissueQrToken}
               replacementEvents={brandData.replacementEvents}
-              onOpenMachineProfile={machine => { rememberMachineProfile(machine, 'equipment'); navigateWorkspace('assets', machine.setCode); }}
+              onOpenMachineProfile={machine => openMachineWorkspace(machine)}
               onRequestWorkProgress={(npp, machine) => {
                 const device = machine?.dispenserSerial || machine?.mixerSerial || machine?.computerSerial || machine?.pcSerial || machine?.printerSerial || '';
                 const existingTicket = repairTickets.find(ticket => String(ticket.nppId) === String(npp.id) && (ticket.serialNumber === device || ticket.assetCode === machine?.dispenserId));
@@ -1166,6 +1172,10 @@ function AppWorkspace() {
 
           {activeTab === 'assets' && (!assetDetailsReady ? <ModuleLoadingSkeleton type="assets" /> : (
             <AssetManagement
+              workspaceRegion={workspaceRegion}
+              onWorkspaceRegionChange={setWorkspaceRegion}
+              regionCatalog={brandData}
+              onCompleteMaintenance={handleCompleteMaintenance}
               auditHistoryLoading={auditHistoryLoading}
               auditHistoryError={auditHistoryError}
               onSaveSlots={saveColorantSlots}
@@ -1295,7 +1305,7 @@ function AppWorkspace() {
                 </div>
               )}
               <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} />
-              <MachineLifecycleWorkspace sets={regionalData.systemSets} warehouseSets={brandData.systemSets} points={npps} auditLogs={regionalData.auditLogs}
+              <MachineLifecycleWorkspace sets={regionalData.systemSets.filter(set => !isSoldMachine(set))} warehouseSets={brandData.systemSets.filter(set => !isSoldMachine(set))} points={npps} auditLogs={regionalData.auditLogs}
                 onSave={handleLifecycleUpdate} canEdit={canEditLifecycle} demo={isDevMode}
                 loading={!machinesReady} error={assetsLoadError} />
             </div>
