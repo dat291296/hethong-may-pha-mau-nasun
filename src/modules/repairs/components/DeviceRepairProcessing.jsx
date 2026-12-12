@@ -1,7 +1,9 @@
+import CountBars from '../../../shared/components/CountBars.jsx';
+import Breakdown from '../../../shared/components/Breakdown.jsx';
 import RepairEditorDialog from './RepairEditorDialog.jsx';
 import RepairDetailDialog from './RepairDetailDialog.jsx';
 import { DataLoadingState, EmptyState } from '../../../shared/components/DataState.jsx';
-import { SERVICE_CHECKLIST, failureComponents, summarizeFailureComponents, requiresRepairReturn, isRepairAwaitingReturn, REPAIR_AWAITING_RETURN_LABEL, isRepairAwaitingProcessing, repairProcessingBadge } from '../lib/repairClassification.js';
+import { SERVICE_CHECKLIST, failureComponents, summarizeFailureComponents, requiresRepairReturn, isRepairAwaitingReturn, isRepairAwaitingProcessing, repairProcessingBadge } from '../lib/repairClassification.js';
 import { userErrorMessage } from '../../../shared/security/userError.js';
 import { repairListPage, repairStringList, hasMalformedRepairLists, uniqueAssignedMachine, getRepairTicketYear } from '../lib/repairList.js';
 import { validateDocumentFile } from '../../handbook/lib/technicalResources.js';
@@ -14,7 +16,7 @@ import { matchesSearch, matchesDateRange, uniqueOptions, canEditRegion } from '.
 import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { formatDateVN, getTodayIsoDate } from '../../../shared/utils/dateUtils.js';
 import { Wrench, Eye, Edit3, Trash2, Clock, RefreshCw, PackageCheck, BarChart2 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend } from 'recharts';
+
 import { sanitizeFormData, validateSerial } from '../../../shared/security/sanitize.js';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 
@@ -129,7 +131,10 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
   const [selectedTicket, setSelectedTicket] = useState(null);
   const openedSearch = React.useRef('');
   const detailRequest = React.useRef(0);
-  useEffect(() => () => { detailRequest.current++; }, []);
+  useEffect(() => () => {
+    detailRequest.current++;
+    openedSearch.current = '';
+  }, []);
   const loadTicket = async ticket => {
     if (onLoadTicket) return onLoadTicket(ticket.id);
     if (ticket.detailsLoaded === false) throw new Error('Chưa tải đủ chi tiết phiếu. Kết nối mạng và thử lại.');
@@ -179,7 +184,7 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
       count: categoryCount[name]
     })).sort((a, b) => b.count - a.count);
 
-    const colors = ['#f43f5e', '#f59e0b', '#3b82f6', '#10b981', '#a855f7', '#64748b'];
+    const colors = ['#f43f5e', 'var(--accent-amber)', '#3b82f6', 'var(--accent-emerald)', '#a855f7', '#64748b'];
     const pieData = Object.keys(categoryCount).map((name, idx) => ({
       name,
       value: categoryCount[name],
@@ -586,7 +591,7 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
       {saveError&&!showModal&&<p role="alert" className="resource-error">{saveError}</p>}
       {saveNotice && <p role="status" className="repair-save-notice">{saveNotice}</p>}
 
-      <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã phiếu, NPP, seri…" count={filteredTickets.length} fields={[{key:'year',label:'Năm',allLabel:'Năm hiện tại',defaultValue:String(new Date().getFullYear()),value:selectedYear,onChange:setSelectedYear,options:[{value:'ALL',label:'Tất cả năm'},...availableYears.filter(year=>String(year)!==String(new Date().getFullYear())).map(year=>({value:String(year),label:String(year)}))]},{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions(npps.map(item=>item.province))},{key:'owner',label:'Người phụ trách',value:ownerFilter,onChange:setOwnerFilter,options:[...qcUsers.map(item=>({value:item.id,label:item.name || item.full_name || item.id})),...uniqueOptions(repairTickets.filter(item=>!item.assignedUserId).map(item=>item.technician))]},{key:'category',label:'Loại thiết bị',value:categoryFilter,onChange:setCategoryFilter,options:uniqueOptions(PRODUCT_CATEGORIES)},{key:'model',label:'Model',value:modelFilter,onChange:setModelFilter,options:uniqueOptions(MACHINE_MODELS)},{key:'from',label:'Ngày tiếp nhận · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày tiếp nhận · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} quick={[{value:'ALL',label:'Tất cả',count:yearTickets.length},{value:'PENDING',label:'Chờ sửa',count:pendingCount},{value:'NOT_RETURNED',label:REPAIR_AWAITING_RETURN_LABEL,count:notReturnedCount},{value:'REPLACED',label:'Xuất đổi',count:replacedCount}]} quickValue={activeTab} onQuick={setActiveTab} onReset={() => { setSearchTerm(''); setActiveTab('ALL'); setCategoryFilter('ALL'); setModelFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); setSelectedYear(String(new Date().getFullYear())); }} actions={<><details className="filter-more-actions"><summary>Thao tác khác</summary><div><button className="btn btn-secondary" onClick={()=>onOpenImportModal?.()}>Nhập Excel</button><button className="btn btn-secondary" onClick={exportRepairs}>Xuất Excel</button></div></details><button className="btn btn-primary" onClick={handleOpenAdd}>Tạo phiếu</button></>}/>
+      <WorkspaceFilterBar search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã phiếu, NPP, seri…" count={filteredTickets.length} fields={[{key:'year',label:'Năm',allLabel:'Năm hiện tại',defaultValue:String(new Date().getFullYear()),value:selectedYear,onChange:setSelectedYear,options:[{value:'ALL',label:'Tất cả năm'},...availableYears.filter(year=>String(year)!==String(new Date().getFullYear())).map(year=>({value:String(year),label:String(year)}))]},{key:'province',label:'Tỉnh / thành',value:provinceFilter,onChange:setProvinceFilter,options:uniqueOptions(npps.map(item=>item.province))},{key:'owner',label:'Người phụ trách',value:ownerFilter,onChange:setOwnerFilter,options:[...qcUsers.map(item=>({value:item.id,label:item.name || item.full_name || item.id})),...uniqueOptions(repairTickets.filter(item=>!item.assignedUserId).map(item=>item.technician))]},{key:'category',label:'Loại thiết bị',value:categoryFilter,onChange:setCategoryFilter,options:uniqueOptions(PRODUCT_CATEGORIES)},{key:'model',label:'Model',value:modelFilter,onChange:setModelFilter,options:uniqueOptions(MACHINE_MODELS)},{key:'from',label:'Ngày tiếp nhận · từ',type:'date',defaultValue:'',value:dateFrom,onChange:setDateFrom},{key:'to',label:'Ngày tiếp nhận · đến',type:'date',defaultValue:'',value:dateTo,onChange:setDateTo}]} quick={[{value:'ALL',label:'Tất cả',count:yearTickets.length},{value:'PENDING',label:'Chờ sửa',count:pendingCount},{value:'NOT_RETURNED',label:'Chờ trả',count:notReturnedCount},{value:'REPLACED',label:'Xuất đổi',count:replacedCount}]} quickValue={activeTab} onQuick={setActiveTab} onReset={() => { setSearchTerm(''); setActiveTab('ALL'); setCategoryFilter('ALL'); setModelFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); setSelectedYear(String(new Date().getFullYear())); }} actions={<><details className="filter-more-actions"><summary>Thao tác khác</summary><div><button className="btn btn-secondary" onClick={()=>onOpenImportModal?.()}>Nhập Excel</button><button className="btn btn-secondary" onClick={exportRepairs}>Xuất Excel</button></div></details><button className="btn btn-primary" onClick={handleOpenAdd}>Tạo phiếu</button></>}/>
 
       <details className="glass-panel repair-component-summary"><summary>Thống kê bộ phận / linh kiện hay hỏng · {componentStats.length} nhóm · {selectedYear === 'ALL' ? 'tất cả năm' : `năm ${selectedYear}`}</summary><p>Số phiếu có ghi nhận từng linh kiện, chia theo loại thiết bị; một phiếu có thể có nhiều linh kiện. Phạm vi theo miền và năm đang xem. Chưa phân loại: {yearTickets.filter(ticket=>!failureComponents(ticket).length).length} phiếu.</p>{componentStats.length ? <div className="data-table-container"><table className="data-table"><thead><tr><th>Thiết bị</th><th>Bộ phận / linh kiện</th><th>Số phiếu</th></tr></thead><tbody>{componentStats.map(row=><tr key={row.key}><td>{row.category}</td><td>{row.component}</td><td>{row.count}</td></tr>)}</tbody></table></div> : <p>Chưa có phân loại linh kiện. Bổ sung khi chỉnh sửa phiếu.</p>}</details>
       {/* 1-YEAR FAILURE ANALYSIS DASHBOARD CHARTS */}
@@ -605,58 +610,21 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
           {/* Chart 1: Failure Count by Product Category */}
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+          <div style={{ background: 'var(--bg-tertiary)', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--accent-cyan)', display: 'block', marginBottom: '8px' }}>
               📊 Số Lượng Sự Cố Theo Thiết Bị
             </span>
-            <div style={{ height: '180px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={failureStats.categoryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
-                  <YAxis allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
-                  <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '0.8rem' }} />
-                  <Bar dataKey="count" name="Số lần sự cố" fill="#f43f5e" radius={[4, 4, 0, 0]}>
-                    {failureStats.categoryData.map((entry, index) => {
-                      const colors = ['#f43f5e', '#f59e0b', '#3b82f6', '#10b981', '#a855f7'];
-                      return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
-                    })}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            <div style={{ maxHeight: '300px', overflowY: 'auto', width: '100%' }}>
+              <CountBars rows={failureStats.categoryData} />
             </div>
           </div>
 
           {/* Chart 2: Proportion Pie Chart */}
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+          <div style={{ background: 'var(--bg-tertiary)', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--accent-emerald)', display: 'block', marginBottom: '8px' }}>
               🥧 Tỷ Lệ Hỏng Hóc Theo Chủng Loại
             </span>
-            <div style={{ height: '180px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={failureStats.pieData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={40}
-                    outerRadius={65}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {failureStats.pieData.map((entry, index) => (
-                      <Cell key={`pie-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '0.8rem' }} />
-                  <Legend
-                    verticalAlign="bottom"
-                    height={26}
-                    formatter={(val) => <span style={{ fontSize: '0.725rem', color: 'var(--text-main)' }}>{val}</span>}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
+            <Breakdown rows={failureStats.pieData} />
           </div>
         </div>
       </div>
@@ -682,7 +650,7 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
 
         <div className="glass-panel" style={{ padding: '16px 20px', borderLeft: '4px solid var(--accent-rose)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600' }}>{REPAIR_AWAITING_RETURN_LABEL}</span>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600' }}>Chưa Gửi Trả NPP</span>
             <PackageCheck size={20} color="var(--accent-rose)" />
           </div>
           <div style={{ fontSize: '1.6rem', fontWeight: '800', marginTop: '6px', color: 'var(--accent-rose)' }}>{notReturnedCount}</div>
@@ -764,7 +732,7 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
                       {!requiresRepairReturn(ticket) ? <span className="badge badge-neutral">Không cần gửi trả</span> : ticket.customerReturnStatus === 'Đã gửi trả' ? (
                         <span className="badge badge-success">✓ Đã gửi trả</span>
                       ) : (
-                        <span className="badge badge-danger">📦 {REPAIR_AWAITING_RETURN_LABEL}</span>
+                        <span className="badge badge-danger">📦 Chưa gửi trả</span>
                       )}
                     </td>
                     <td>
@@ -794,7 +762,7 @@ export default function DeviceRepairProcessing({ globalSearch = '', initialFilte
                             }
                           }}
                         >
-                          <Trash2 size={14} color={(isDateLocked(ticket.date) || !isTicketAllowed(ticket.nppId)) ? "var(--text-muted)" : "#ef4444"} />
+                          <Trash2 size={14} color={(isDateLocked(ticket.date) || !isTicketAllowed(ticket.nppId)) ? "var(--text-muted)" : "var(--accent-rose)"} />
                         </button>
                       </div>
                     </td>

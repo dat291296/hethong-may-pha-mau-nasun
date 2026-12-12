@@ -5,16 +5,92 @@
   min-width: 0;
 }
 .asset-merged-toolbar .workspace-filter-bar { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.asset-ownership-switch { padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
-.asset-merged-toolbar .filter-quick, .asset-merged-toolbar .filter-search-row { flex-wrap: wrap; }
-.asset-inline-select {
-  display: grid;
-  gap: 3px;
-  font-size: .8rem;
-  color: var(--text-muted);
+
+.asset-merged-toolbar { container: inventory / inline-size; }
+.asset-merged-toolbar .asset-ownership-switch {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  width:min(100%, 460px);
+  padding:4px;
+  border-radius:14px;
+  gap:4px;
+  background:var(--bg-main);
 }
-.asset-inline-select .form-select { min-height: 44px; width: auto; }
-.asset-merged-toolbar .asset-inventory-actions { justify-content: flex-start; flex-wrap: wrap; }
+.asset-ownership-switch button { justify-content:center; font-weight:600; padding:8px; border-color:transparent; }
+.asset-ownership-switch button[aria-pressed=true] {
+  background:var(--bg-card);
+  border-color:var(--border-color);
+  box-shadow:var(--shadow-glow);
+}
+.asset-merged-toolbar .filter-search-row {
+  display:grid;
+  align-items:end;
+  grid-template-columns:minmax(0,1fr) minmax(340px,45%);
+}
+.asset-merged-toolbar .filter-search { min-width:0; }
+.asset-merged-toolbar .filter-search:only-child { grid-column:1/-1; }
+.asset-merged-toolbar .filter-actions {
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:10px;
+}
+.asset-inline-select { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:.82rem; color:var(--text-muted); }
+.asset-mobile-region { display:none; }
+.asset-inline-select .form-select { min-height:44px; width:100%; min-width:0; text-overflow:ellipsis; }
+.asset-merged-toolbar .filter-options-row {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:12px;
+}
+.asset-merged-toolbar .filter-options-row .filter-quick {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  overflow:visible;
+  padding:0;
+  gap:8px;
+}
+.asset-merged-toolbar .filter-quick button { min-width:0; line-height:1.35; }
+.asset-merged-toolbar .filter-options-row .filter-quick button {
+  justify-content:center;
+  flex-wrap:wrap;
+  padding:9px 6px;
+  gap:3px 8px;
+  font-weight:600;
+}
+.asset-merged-toolbar .filter-quick button span { opacity:1; font-weight:500; font-variant-numeric:tabular-nums; }
+.asset-merged-toolbar .filter-options-row > .btn { justify-self:start; }
+.asset-merged-toolbar .filter-result-count { justify-self:end; margin:0; }
+.asset-merged-toolbar .asset-inventory-actions {
+  display:flex;
+  flex-wrap:wrap;
+  overflow:visible;
+  gap:8px;
+  padding-top:14px;
+  border-color:var(--border-color);
+}
+.asset-inventory-actions .asset-manual-code { margin-right:auto; }
+.asset-merged-toolbar .asset-inventory-actions .btn { justify-content:center; }
+@container inventory (max-width: 720px) {
+  .asset-merged-toolbar .filter-search-row { grid-template-columns:minmax(0,1fr); }
+  .asset-merged-toolbar .filter-options-row .filter-quick button { flex-direction:column; }
+  .asset-merged-toolbar .asset-inventory-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .asset-inventory-actions .asset-manual-code { margin:0; }
+  .asset-merged-toolbar .asset-inventory-actions .btn,
+  .asset-merged-toolbar .asset-inventory-actions span { white-space:normal; padding-inline:4px; }
+  .asset-inventory-actions .asset-primary-action:nth-child(odd) { grid-column:1/-1; }
+}
+@container inventory (max-width: 520px) {
+  .asset-merged-toolbar .filter-options-row .filter-quick { display:none; }
+  .asset-mobile-region { display:grid; grid-column:1/-1; }
+  .asset-merged-toolbar .filter-actions { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); }
+  .asset-inline-select .form-select { padding-inline:8px; }
+  .asset-merged-toolbar .filter-options-row > .btn { white-space:normal; padding-inline:10px; }
+}
+@container inventory (max-width: 300px) {
+  .asset-merged-toolbar .filter-actions { grid-template-columns:minmax(0,1fr); }
+  .asset-merged-toolbar .asset-inventory-actions .btn { flex-direction:column; gap:4px; }
+}
 .sold-machine-maintenance { padding: clamp(12px, 2vw, 20px); }
 .sold-machine-cards {
   display: grid;
@@ -41,6 +117,3 @@
 .sold-machine-card dt { color: var(--text-muted); }
 .sold-machine-card dd { margin: 0; font-variant-numeric: tabular-nums; }
 .sold-machine-pages { justify-content: center; margin-top: 12px; }
-@media (max-width: 600px) {
-  .asset-merged-toolbar .filter-search-row > .filter-search { flex-basis: 100%; min-width: 0; }
-}

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import './appSettings.css';
 
-const defaults = { theme: 'dark', fontSize: 16, showOperations: true, showCharts: true, showReport: true, company: 'NASUN PAINT', contact: '', logo: '' };
+const defaults = { theme: 'light', fontSize: 16, showOperations: true, showCharts: true, showReport: true, company: 'NASUN PAINT', contact: '', logo: '' };
 const eventName = 'nasun-app-settings-changed';
 const keyFor = user => `nasun-app-settings-v1:${user?.id || 'local'}`;
 function normalize(value = {}) {
-  return { theme: value.theme === 'light' ? 'light' : 'dark', fontSize: [16,18,20].includes(value.fontSize) ? value.fontSize : 16,
+  return { theme: value.theme === 'dark' ? 'dark' : defaults.theme, fontSize: [16,18,20].includes(value.fontSize) ? value.fontSize : 16,
     showOperations: value.showOperations !== false, showCharts: value.showCharts !== false, showReport: value.showReport !== false,
     company: typeof value.company === 'string' && value.company.trim() ? value.company.trim().slice(0,80) : defaults.company,
     contact: typeof value.contact === 'string' ? value.contact.trim().slice(0,160) : '',
@@ -60,7 +60,7 @@ export default function AppSettings() {
     <h1 id="app-settings-title">Cài đặt app</h1>
     <p className="settings-hint">Áp dụng ngay khi lưu. Cài đặt dành cho tài khoản trên trình duyệt này, chưa đồng bộ sang thiết bị khác.</p>
     <fieldset><legend>Giao diện</legend>
-      <label>Chế độ màu<select value={draft.theme} onChange={e=>update('theme',e.target.value)}><option value="dark">Tối — mặc định</option><option value="light">Sáng</option></select></label>
+      <label>Chế độ màu<select value={draft.theme} onChange={e=>update('theme',e.target.value)}><option value="dark">Tối</option><option value="light">Sáng — mặc định</option></select></label>
       <label>Cỡ chữ<select value={draft.fontSize} onChange={e=>update('fontSize',Number(e.target.value))}><option value={16}>Tiêu chuẩn</option><option value={18}>Lớn</option><option value={20}>Rất lớn</option></select></label>
       <p>Hiển thị trên Tổng quan</p>{[['showOperations','Cần xử lý & phân bổ theo miền'],['showCharts','Biểu đồ tổng quan'],['showReport','Báo cáo & xuất dữ liệu']].map(([key,label])=><label className="settings-check" key={key}><input type="checkbox" checked={draft[key]} onChange={e=>update(key,e.target.checked)}/>{label}</label>)}
     </fieldset>
