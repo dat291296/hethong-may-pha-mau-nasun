@@ -457,10 +457,10 @@ export default function FieldRouteMap({
                 width: '100%',
                 paddingLeft: '38px',
                 height: '40px',
-                background: 'rgba(15,23,42,0.6)',
+                background: 'var(--bg-tertiary)',
                 border: '1px solid var(--border-color)',
                 borderRadius: '8px',
-                color: '#fff',
+                color: 'var(--text-main)',
                 fontSize: '0.85rem'
               }}
             />
@@ -474,10 +474,10 @@ export default function FieldRouteMap({
               style={{
                 width: '100%',
                 height: '40px',
-                background: 'rgba(15,23,42,0.6)',
+                background: 'var(--bg-tertiary)',
                 border: '1px solid var(--border-color)',
                 borderRadius: '8px',
-                color: '#fff',
+                color: 'var(--text-main)',
                 padding: '0 12px',
                 fontSize: '0.85rem'
               }}
@@ -497,10 +497,10 @@ export default function FieldRouteMap({
               style={{
                 width: '100%',
                 height: '40px',
-                background: 'rgba(15,23,42,0.6)',
+                background: 'var(--bg-tertiary)',
                 border: '1px solid var(--border-color)',
                 borderRadius: '8px',
-                color: '#fff',
+                color: 'var(--text-main)',
                 padding: '0 12px',
                 fontSize: '0.85rem'
               }}
@@ -521,7 +521,7 @@ export default function FieldRouteMap({
                 borderRadius: '6px',
                 border: 'none',
                 background: viewMode === 'GRID' ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.05)',
-                color: viewMode === 'GRID' ? '#0f172a' : 'var(--text-muted)',
+                color: viewMode === 'GRID' ? 'var(--on-accent)' : 'var(--text-muted)',
                 fontWeight: '700',
                 fontSize: '0.8rem',
                 cursor: 'pointer',
@@ -541,7 +541,7 @@ export default function FieldRouteMap({
                 borderRadius: '6px',
                 border: 'none',
                 background: viewMode === 'TRIP' ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.05)',
-                color: viewMode === 'TRIP' ? '#0f172a' : 'var(--text-muted)',
+                color: viewMode === 'TRIP' ? 'var(--on-accent)' : 'var(--text-muted)',
                 fontWeight: '700',
                 fontSize: '0.8rem',
                 cursor: 'pointer',
@@ -573,7 +573,7 @@ export default function FieldRouteMap({
               <button
                 onClick={handleDeselectAll}
                 className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px', color: '#ef4444' }}
+                style={{ fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent-rose)' }}
               >
                 <Square size={14} />
                 <span>Bỏ Chọn Tất Cả</span>
@@ -660,7 +660,7 @@ export default function FieldRouteMap({
           {tripNppObjects.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '50px 20px', color: 'var(--text-muted)' }}>
               <MapPin size={48} style={{ opacity: 0.3, marginBottom: '14px' }} />
-              <h4 style={{ fontSize: '1.1rem', color: '#fff', marginBottom: '8px' }}>Chưa Chọn Nhà Phân Phối Nào</h4>
+              <h4 style={{ fontSize: '1.1rem', color: 'var(--text-main)', marginBottom: '8px' }}>Chưa Chọn Nhà Phân Phối Nào</h4>
               <p style={{ fontSize: '0.875rem', marginBottom: '20px' }}>
                 Vui lòng quay lại tab "Tất Cả NPP" và bấm chọn các đại lý cần đi công tác hoặc bảo trì.
               </p>
@@ -684,7 +684,7 @@ export default function FieldRouteMap({
                   <div
                     key={npp.id}
                     style={{
-                      background: 'rgba(15,23,42,0.7)',
+                      background: 'var(--bg-tertiary)',
                       border: '1px solid var(--border-color)',
                       borderRadius: '12px',
                       padding: '16px 20px',
@@ -702,8 +702,8 @@ export default function FieldRouteMap({
                           width: '36px',
                           height: '36px',
                           borderRadius: '50%',
-                          background: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)',
-                          color: '#0f172a',
+                          background: 'var(--accent-blue)',
+                          color: 'var(--on-accent)',
                           fontWeight: '900',
                           fontSize: '0.95rem',
                           display: 'flex',
@@ -717,7 +717,7 @@ export default function FieldRouteMap({
 
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
-                          <span style={{ fontWeight: '800', fontSize: '1rem', color: '#fff' }}>{npp.name}</span>
+                          <span style={{ fontWeight: '800', fontSize: '1rem', color: 'var(--text-main)' }}>{npp.name}</span>
                           <span className="badge badge-purple" style={{ fontSize: '0.65rem' }}>{npp.province}</span>
                           {isCheckedIn && (
                             <span className="badge badge-success" style={{ fontSize: '0.65rem' }}>✓ Đã Check-in</span>
@@ -800,7 +800,7 @@ export default function FieldRouteMap({
                       <button
                         onClick={() => toggleTripSelection(npp.id)}
                         className="btn btn-secondary btn-sm"
-                        style={{ padding: '6px 8px', color: '#ef4444' }}
+                        style={{ padding: '6px 8px', color: 'var(--accent-rose)' }}
                         title="Xóa khỏi lộ trình"
                       >
                         <Trash2 size={14} />
@@ -944,7 +944,7 @@ export default function FieldRouteMap({
 
                   {/* Distance Info */}
                   {nppDistance !== null && (
-                    <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: '700', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--accent-emerald)', fontWeight: '700', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       Đường chim bay từ bạn: <strong>{nppDistance.toFixed(1)} km</strong>
                     </div>
                   )}
@@ -1044,12 +1044,12 @@ export default function FieldRouteMap({
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '12px',
-            background: 'rgba(15,23,42,0.85)',
+            background: 'var(--bg-tertiary)',
             border: '1px solid var(--border-color)'
           }}
         >
           <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Hiển thị <strong style={{ color: 'var(--accent-cyan)' }}>{(currentPage - 1) * pageSize + 1} – {Math.min(currentPage * pageSize, filteredNpps.length)}</strong> trong <strong style={{ color: '#fff' }}>{filteredNpps.length}</strong> NPP (10 NPP mới lắp gần nhất / trang)
+            Hiển thị <strong style={{ color: 'var(--accent-cyan)' }}>{(currentPage - 1) * pageSize + 1} – {Math.min(currentPage * pageSize, filteredNpps.length)}</strong> trong <strong style={{ color: 'var(--text-main)' }}>{filteredNpps.length}</strong> NPP (10 NPP mới lắp gần nhất / trang)
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

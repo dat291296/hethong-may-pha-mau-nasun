@@ -331,7 +331,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
       case 'HIGH':
         return <span className="badge badge-warning" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><AlertTriangle size={12} /> HIGH (Mức độ cao)</span>;
       case 'MEDIUM':
-        return <span style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '700' }}>MEDIUM (Vừa)</span>;
+        return <span style={{ background: 'rgba(245, 158, 11, 0.15)', color: 'var(--accent-amber)', border: '1px solid rgba(245,158,11,0.3)', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '700' }}>MEDIUM (Vừa)</span>;
       default:
         return <span className="badge badge-info">LIGHT (Nhẹ)</span>;
     }
@@ -363,7 +363,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
   return (
     <div className="workspace-screen techhandbook-screen" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header Banner */}
-      <div className="glass-panel" style={{ padding: '24px', background: 'linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%)', borderLeft: '4px solid var(--accent-cyan)' }}>
+      <div className="glass-panel" style={{ padding: '24px', background: 'var(--bg-card)', borderLeft: '4px solid var(--accent-cyan)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
@@ -379,7 +379,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
           </div>
 
           {/* Tab Switcher */}
-          <div className="handbook-tabs" style={{ display: 'flex', gap: '8px', background: 'rgba(0,0,0,0.3)', padding: '4px', borderRadius: '10px' }}>
+          <div className="handbook-tabs" style={{ display: 'flex', gap: '8px', background: 'var(--bg-tertiary)', padding: '4px', borderRadius: '10px' }}>
             <button type="button" className="handbook-document-tab" aria-pressed={activeSubTab === 'DOCUMENTS'} onClick={() => setActiveSubTab('DOCUMENTS')}><FileText size={16}/>Tài liệu & bản vẽ</button>
             <button
               onClick={() => setActiveSubTab('ERRORS')}
@@ -388,7 +388,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                 borderRadius: '8px',
                 border: 'none',
                 background: activeSubTab === 'ERRORS' ? 'var(--accent-cyan)' : 'transparent',
-                color: activeSubTab === 'ERRORS' ? '#0f172a' : 'var(--text-muted)',
+                color: activeSubTab === 'ERRORS' ? 'var(--on-accent)' : 'var(--text-muted)',
                 fontWeight: activeSubTab === 'ERRORS' ? '700' : '500',
                 fontSize: '0.85rem',
                 cursor: 'pointer',
@@ -409,7 +409,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                 borderRadius: '8px',
                 border: 'none',
                 background: activeSubTab === 'SOPS' ? 'var(--accent-cyan)' : 'transparent',
-                color: activeSubTab === 'SOPS' ? '#0f172a' : 'var(--text-muted)',
+                color: activeSubTab === 'SOPS' ? 'var(--on-accent)' : 'var(--text-muted)',
                 fontWeight: activeSubTab === 'SOPS' ? '700' : '500',
                 fontSize: '0.85rem',
                 cursor: 'pointer',
@@ -430,7 +430,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                 borderRadius: '8px',
                 border: 'none',
                 background: activeSubTab === 'TIPS' ? 'var(--accent-cyan)' : 'transparent',
-                color: activeSubTab === 'TIPS' ? '#0f172a' : 'var(--text-muted)',
+                color: activeSubTab === 'TIPS' ? 'var(--on-accent)' : 'var(--text-muted)',
                 fontWeight: activeSubTab === 'TIPS' ? '700' : '500',
                 fontSize: '0.85rem',
                 cursor: 'pointer',
@@ -499,10 +499,10 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                     paddingLeft: '38px',
                     paddingRight: '12px',
                     height: '42px',
-                    background: 'rgba(15, 23, 42, 0.6)',
+                    background: 'var(--bg-tertiary)',
                     border: '1px solid var(--border-color)',
                     borderRadius: '8px',
-                    color: '#fff',
+                    color: 'var(--text-main)',
                     fontSize: '0.875rem'
                   }}
                 />
@@ -516,10 +516,10 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   style={{
                     width: '100%',
                     height: '42px',
-                    background: 'rgba(15, 23, 42, 0.6)',
+                    background: 'var(--bg-tertiary)',
                     border: '1px solid var(--border-color)',
                     borderRadius: '8px',
-                    color: '#fff',
+                    color: 'var(--text-main)',
                     padding: '0 12px',
                     fontSize: '0.85rem'
                   }}
@@ -544,10 +544,10 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   style={{
                     width: '100%',
                     height: '42px',
-                    background: 'rgba(15, 23, 42, 0.6)',
+                    background: 'var(--bg-tertiary)',
                     border: '1px solid var(--border-color)',
                     borderRadius: '8px',
-                    color: '#fff',
+                    color: 'var(--text-main)',
                     padding: '0 12px',
                     fontSize: '0.85rem'
                   }}
@@ -567,10 +567,10 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   style={{
                     width: '100%',
                     height: '42px',
-                    background: 'rgba(15, 23, 42, 0.6)',
+                    background: 'var(--bg-tertiary)',
                     border: '1px solid var(--border-color)',
                     borderRadius: '8px',
-                    color: '#fff',
+                    color: 'var(--text-main)',
                     padding: '0 12px',
                     fontSize: '0.85rem'
                   }}
@@ -733,7 +733,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                         ))}
                         {/* Symptoms */}
                         <div>
-                          <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#f59e0b', textTransform: 'uppercase', marginBottom: '6px', letterSpacing: '0.05em' }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--accent-amber)', textTransform: 'uppercase', marginBottom: '6px', letterSpacing: '0.05em' }}>
                             🔍 Dấu hiệu nhận biết lỗi:
                           </div>
                           <ul style={{ margin: 0, paddingLeft: '20px', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
@@ -747,10 +747,10 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
 
                         {/* Root Cause */}
                         <div style={{ background: 'rgba(239, 68, 68, 0.06)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.2)' }}>
-                          <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '4px' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--accent-rose)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '4px' }}>
                             ⚡ Nguyên nhân lỗi (Root Cause):
                           </span>
-                          <span style={{ fontSize: '0.875rem', color: '#fca5a5' }}>
+                          <span style={{ fontSize: '0.875rem', color: 'var(--accent-rose)' }}>
                             {error.rootCause}
                           </span>
                         </div>
@@ -768,7 +768,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                                   display: 'flex',
                                   alignItems: 'flex-start',
                                   gap: '10px',
-                                  background: 'rgba(15, 23, 42, 0.4)',
+                                  background: 'var(--bg-tertiary)',
                                   padding: '8px 12px',
                                   borderRadius: '6px',
                                   border: '1px solid rgba(255,255,255,0.05)'
@@ -777,7 +777,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                                 <span
                                   style={{
                                     background: 'var(--accent-cyan)',
-                                    color: '#0f172a',
+                                    color: 'var(--on-accent)',
                                     fontWeight: '900',
                                     fontSize: '0.75rem',
                                     width: '20px',
@@ -806,7 +806,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                             <div style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--accent-blue)', textTransform: 'uppercase', marginBottom: '4px', letterSpacing: '0.05em' }}>
                               🔧 Linh kiện thay thế:
                             </div>
-                            <span style={{ fontSize: '0.875rem', color: '#93c5fd', fontWeight: '500' }}>
+                            <span style={{ fontSize: '0.875rem', color: 'var(--accent-blue)', fontWeight: '500' }}>
                               {Array.isArray(error.sparePartsNeeded) ? error.sparePartsNeeded.join(', ') : error.sparePartsNeeded}
                             </span>
                           </div>
@@ -914,7 +914,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: '700', color: '#f59e0b' }}>
+                    <label className="form-label" style={{ fontWeight: '700', color: 'var(--accent-amber)' }}>
                       🔍 Dấu Hiệu Nhận Biết Lỗi (Mỗi dòng một dấu hiệu) *
                     </label>
                     <textarea
@@ -928,7 +928,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: '700', color: '#ef4444' }}>
+                    <label className="form-label" style={{ fontWeight: '700', color: 'var(--accent-rose)' }}>
                       ⚡ Nguyên Nhân Lỗi (Root Cause) *
                     </label>
                     <textarea
@@ -1180,7 +1180,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                 <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {tip.tags.map((tg, idx) => (
-                      <span key={idx} style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '10px' }}>
+                      <span key={idx} style={{ background: 'rgba(245,158,11,0.1)', color: 'var(--accent-amber)', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '10px' }}>
                         #{tg}
                       </span>
                     ))}
@@ -1223,7 +1223,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
               width: '100%',
               maxWidth: '520px',
               padding: '24px',
-              background: '#0f172a',
+              background: 'var(--bg-card)',
               borderRadius: '12px'
             }}
           >
@@ -1241,7 +1241,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   placeholder="VD: Mẹo vệ sinh đĩa van xoay khi bị kẹt sơn khô..."
                   value={newTip.title}
                   onChange={(e) => setNewTip({ ...newTip, title: e.target.value })}
-                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)' }}
                   required
                 />
               </div>
@@ -1254,7 +1254,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   type="text"
                   value={newTip.author}
                   onChange={(e) => setNewTip({ ...newTip, author: e.target.value })}
-                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)' }}
                 />
               </div>
 
@@ -1267,7 +1267,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   placeholder="VD: Cổng COM, Máy chiết, Vệ sinh"
                   value={newTip.tags}
                   onChange={(e) => setNewTip({ ...newTip, tags: e.target.value })}
-                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)' }}
                 />
               </div>
 
@@ -1280,7 +1280,7 @@ export default function TechHandbook({ globalSearch = '', onSelectErrorForRepair
                   placeholder="Mô tả cụ thể hiện tượng và các bước xử lý nhanh tại hiện trường..."
                   value={newTip.content}
                   onChange={(e) => setNewTip({ ...newTip, content: e.target.value })}
-                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)' }}
                   required
                 />
               </div>
