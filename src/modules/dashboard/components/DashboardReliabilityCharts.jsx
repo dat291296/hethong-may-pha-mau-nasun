@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { buildSystemHealth, countIncidentsByEquipment } from '../lib/systemHealth.js';
+import { displayRate, countIncidentsByEquipment } from '../lib/systemHealth.js';
 
 const rateFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
@@ -17,10 +17,9 @@ function EquipmentChart({ title, description, ready, rows, maximum, action, onOp
   </article>;
 }
 
-export default function DashboardReliabilityCharts({ machines, devices, tickets, incidentsReady, ratesReady, onOpenRepairs, onOpenHealth }) {
+export default function DashboardReliabilityCharts({ health, tickets, incidentsReady, ratesReady, onOpenRepairs, onOpenHealth }) {
   const counts = useMemo(() => countIncidentsByEquipment(tickets), [tickets]);
-  const rates = useMemo(() => ratesReady ? buildSystemHealth({ machines, devices, tickets }).operatingStats : [],
-    [machines, devices, tickets, ratesReady]);
+  const rates = health.operatingStats.map(row=>({...row,rate:displayRate(row.rate,health,row.id)}));
   return <section className="dashboard-chart-grid dashboard-operation-grid" aria-label="Sự cố và tỷ lệ hỏng hóc">
     <EquipmentChart title="Số sự cố theo loại thiết bị" description="Số phiếu sửa chữa và đổi trả theo bộ lọc đang chọn."
       ready={incidentsReady} rows={counts.map(({ label, count }) => ({ label, value: count, display: count }))}

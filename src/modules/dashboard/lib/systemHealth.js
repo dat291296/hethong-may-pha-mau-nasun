@@ -12,7 +12,13 @@ export function countIncidentsByEquipment(tickets) {
   .map(([key, count]) => ({ label: labels[key], count }));
 }
 const dateKey=value=>{const key=String(value||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return '';const parsed=new Date(key+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===key?key:'';};
-export function buildSystemHealth({machines=[],devices={},tickets=[],events=[],npps=[],from='',to='',category='ALL',nppId='ALL'}){
+export function displayRate(value, health, kind) {
+  if (value == null) return null;
+  const incomplete = health.unlinked.some(ticket => !kind || [kind,'other'].includes(repairCategory(ticket.productCategory)));
+  return incomplete || health.unknownDates ? null : value;
+}
+
+export function buildSystemHealth({includeStable=true,machines=[],devices={},tickets=[],events=[],npps=[],from='',to='',category='ALL',nppId='ALL'}){
  const catalog=new Map();
  for(const [kind,list]of Object.entries(devices))for(const device of list)catalog.set(kind+':'+device.id,{...device,category:kind});
  for(const event of events)for(const [id,snapshot]of [[event.old_device_id,event.old_snapshot],[event.new_device_id,event.new_snapshot]])if(id&&!catalog.has(event.category+':'+id))catalog.set(event.category+':'+id,{...snapshot,id,category:event.category});
@@ -78,7 +84,7 @@ export function buildSystemHealth({machines=[],devices={},tickets=[],events=[],n
  const operatingTotal=operatingStats.reduce((sum,row)=>sum+row.operating,0);
  const faultyTotal=operatingStats.reduce((sum,row)=>sum+row.faulty,0);
  const stableDevices=[];const nowYear=new Date().getFullYear();
- for(const kind of ['computer','dispenser','mixer','printer']){
+ if(includeStable) for(const kind of ['computer','dispenser','mixer','printer']){
   if(category!=='ALL'&&category!==kind)continue;
   const ids=new Set();for(const machine of visibleMachines.filter(item=>item.status==='DA_LAP_DAT')){const id=machine[kind+'Id'];const device=(devices[kind]||[]).find(row=>row.id===id);if(id&&device?.isAssigned&&device.setCode===machine.setCode&&machine.nppId)ids.add(id);}
   for(const id of ids){const device=catalog.get(kind+':'+id);const deviceTickets=scoped.filter(ticket=>identity(ticket)===kind+':'+id&&dateKey(ticket.date));const startYear=deviceTickets.length?Math.min(...deviceTickets.map(ticket=>Number(dateKey(ticket.date).slice(0,4)))):nowYear;let years=0;for(let year=nowYear-1;year>=startYear;year--){if(deviceTickets.some(ticket=>Number(dateKey(ticket.date).slice(0,4))===year))break;years++;}

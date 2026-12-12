@@ -1,7 +1,7 @@
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { dashboardRecordDate, filterDashboardRecords } from '../lib/dashboardSummary.js';
 import { summarizeInstalledFleet } from '../../equipment/lib/machineLifecycle.js';
-import { countIncidentsByEquipment, buildSystemHealth } from '../lib/systemHealth.js';
+import { countIncidentsByEquipment, displayRate, buildSystemHealth } from '../lib/systemHealth.js';
 import './dashboardReport.css';
 import { repairStringList } from '../../repairs/lib/repairList.js';
 import { useState } from 'react';
@@ -166,7 +166,7 @@ export default function DashboardReport({ machines, npps, devices, events, fetch
           <meter aria-label={row.label} min={0} max={Math.max(1, ...data.map(item => item.count))} value={row.count} />
         </div>) : <p>Không có dữ liệu.</p>}
       </section>)}
-      {health && <section className="report-chart"><h3>Tỷ lệ hỏng hóc theo loại thiết bị</h3><p>{health.faultyTotal}/{health.operatingTotal} thiết bị có lỗi trong kỳ</p>{health.operatingStats.map(row => <div key={row.id} className="report-chart-row"><span>{row.name} · {row.faulty}/{row.operating}</span><strong>{row.rate == null ? 'Chưa đủ dữ liệu' : row.rate.toFixed(1) + '%'}</strong><meter aria-label={'Tỷ lệ lỗi ' + row.name} min={0} max={100} value={row.rate ?? 0} /></div>)}<p className="report-help">Mẫu số là thiết bị trong các bộ đã lắp đủ điều kiện liên kết. Mỗi thiết bị có phiếu trong kỳ được tính một lần.</p></section>}
+      {health && <section className="report-chart"><h3>Tỷ lệ hỏng hóc theo loại thiết bị</h3><p>{health.faultyTotal}/{health.operatingTotal} thiết bị có lỗi trong kỳ</p>{health.operatingStats.map(row => <div key={row.id} className="report-chart-row"><span>{row.name} · {row.faulty}/{row.operating}</span><strong>{displayRate(row.rate,health,row.id) == null ? 'Chưa đủ dữ liệu' : row.rate.toFixed(1) + '%'}</strong><meter aria-label={'Tỷ lệ lỗi ' + row.name} min={0} max={100} value={displayRate(row.rate,health,row.id) ?? 0} /></div>)}<p className="report-help">Mẫu số là thiết bị trong các bộ đã lắp đủ điều kiện liên kết. Mỗi thiết bị có phiếu trong kỳ được tính một lần.</p></section>}
       {tables.filter(([id]) => selected.includes(id)).map(([id, label, headers, data]) => (
         <details key={id} className="report-table">
           <summary>{label} · {data.length}</summary>

@@ -900,6 +900,7 @@ function AppWorkspace() {
     }
   };
 
+  const [sidebarHidden,setSidebarHidden] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -981,7 +982,7 @@ function AppWorkspace() {
   return (
     <>
     {authenticationDialog}
-    <div className="nasun-app-shell" style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-main)' }}>
+    <div className="nasun-app-shell" data-collapsed={sidebarHidden} style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-main)' }}>
 
       {/* Sidebar Navigation for Desktop & Mobile sliding drawer */}
       <Sidebar
@@ -1021,6 +1022,7 @@ function AppWorkspace() {
           onOpenQrScan={() => { setQrScanError(''); setShowQrScanner(true); }}
           maintenanceAlerts={scopedMaintenanceAlerts}
           unstabilizedAlerts={scopedUnstabilizedAlerts}
+          sidebarHidden={sidebarHidden} toggleSidebar={()=>setSidebarHidden(!sidebarHidden)}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           isMobileSidebarOpen={isMobileSidebarOpen}
           npps={regionalData.npps}
@@ -1092,6 +1094,7 @@ function AppWorkspace() {
               nppsReady={nppsReady}
               machinesReady={machinesReady}
               inventoryReady={assetSummaryReady}
+              slotsReady={assetDetailsReady} loadSlots={ensureAssetDetails} loadError={assetsLoadError}
               repairsReady={repairsReady}
               fetchTicketDetails={fetchTicketDetails}
               brand={brand}

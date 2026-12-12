@@ -20,6 +20,7 @@ export default function Header({
   onOpenQrScan,
   maintenanceAlerts: allMaintenanceAlerts = [],
   unstabilizedAlerts: allUnstabilizedAlerts = [],
+  sidebarHidden, toggleSidebar,
   onOpenMobileSidebar,
   isMobileSidebarOpen = false,
   npps = [],
@@ -204,6 +205,8 @@ export default function Header({
       {/* Title */}
       <div className="header-title-wrapper">
         <div className="header-title-inner">
+          <button className="wide-menu-toggle" aria-controls="nasun-sidebar" aria-expanded={!sidebarHidden}
+            aria-label={sidebarHidden?'Mở thanh bên':'Thu gọn thanh bên'} onClick={toggleSidebar}><Menu size={19}/></button>
           <button 
             onClick={onOpenMobileSidebar}
             className="header-menu-toggle-btn"
@@ -239,12 +242,12 @@ export default function Header({
           ) : (
             <div className="connection-status-badge online">
               <Wifi size={12} />
-              <span>Đang Online</span>
+              <span>{isDevMode ? 'Dữ liệu mẫu' : 'Trực tuyến'}</span>
             </div>
           )}
         </div>
         <div className="header-subtitle-text">
-          Cập nhật thời gian thực: {new Date().toLocaleDateString('vi-VN')} • Trạng thái hoạt động bình thường
+          {isDevMode ? 'Bản local · Dữ liệu minh họa' : new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
       </div>
 
@@ -337,7 +340,7 @@ export default function Header({
                 position: 'absolute',
                 top: '-4px',
                 right: '-4px',
-                background: '#f43f5e',
+                background: '#be123c',
                 color: '#fff',
                 fontSize: '0.65rem',
                 fontWeight: 'bold',
@@ -382,8 +385,8 @@ export default function Header({
                   {pendingRegionalRepairs.length > 0 && <button className="btn btn-secondary" onClick={() => { onNavigate('dashboard'); setShowNotifications(false); }}>Cần xử lý: {pendingRegionalRepairs.length} phiếu sửa chữa / gửi trả · Xem thứ tự công việc</button>}
                   {missingDataAlerts.map(item=><button key={item.id} className="btn btn-secondary missing-data-alert" onClick={()=>{setGlobalSearch(item.entityId);onNavigate(item.tab);setShowNotifications(false);}}><strong>{item.label}</strong><small>{item.region} · Cần bổ sung: {item.missing.join(', ')}</small></button>)}
                   {maintenanceAlerts.map(item => (
-                    <div key={item.setCode} style={{ padding: '10px', background: 'rgba(245, 158, 11, 0.1)', borderLeft: '3px solid #f59e0b', borderRadius: '4px', fontSize: '0.8rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: '#fbbf24' }}>
+                    <div key={item.setCode} style={{ padding: '10px', background: 'rgba(245, 158, 11, 0.1)', borderLeft: '3px solid var(--accent-amber)', borderRadius: '4px', fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: 'var(--accent-amber)' }}>
                         <AlertTriangle size={14} />
                         <span>Sắp đến hạn bảo trì 1 năm!</span>
                       </div>
@@ -394,7 +397,7 @@ export default function Header({
 
                   {unstabilizedAlerts.map(item => (
                     <div key={item.setCode} style={{ padding: '10px', background: 'rgba(244, 63, 94, 0.1)', borderLeft: '3px solid #f43f5e', borderRadius: '4px', fontSize: '0.8rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: '#fb7185' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: 'var(--accent-rose)' }}>
                         <ShieldAlert size={14} />
                         <span>Máy tính chưa trang bị Ổn áp</span>
                       </div>

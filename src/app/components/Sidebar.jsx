@@ -24,7 +24,7 @@ import { useAuth } from '../../shared/context/AuthContext.jsx';
 import { confirmAction } from '../../shared/utils/confirmDialog.js';
 
 export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pendingRepairCount, isOpen, onClose }) {
-  const { role, signOut } = useAuth();
+  const { role, signOut, isDevMode } = useAuth();
   const appSettings = useAppSettings();
   const sidebarRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -178,7 +178,6 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
             className="sidebar-close-btn"
             aria-label="Đóng menu quản lý"
             style={{
-              background: 'none',
               border: 'none',
               color: 'var(--text-muted)',
               cursor: 'pointer',
@@ -190,7 +189,7 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
               background: 'rgba(255,255,255,0.05)'
             }}
           >
-            <X size={18} color="#fff" />
+            <X size={18} />
           </button>
         )}
       </div>
@@ -261,7 +260,7 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
             setActiveTab('technicianWork');
             if (onClose) onClose();
           }}
-          className="sidebar-menu-btn"
+          className="sidebar-menu-btn" aria-current={activeTab === 'technicianWork' ? 'page' : undefined}
           style={{
             width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             padding: '10px 14px', marginBottom: '8px', borderRadius: '8px', border: 'none',
@@ -278,7 +277,7 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
             setActiveTab('dashboard');
             if (onClose) onClose();
           }}
-          className="sidebar-menu-btn"
+          className="sidebar-menu-btn" aria-current={activeTab === 'dashboard' ? 'page' : undefined}
           style={{
             width: '100%',
             display: 'flex',
@@ -446,7 +445,7 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
             borderRadius: '8px',
             border: 'none',
             background: 'rgba(239, 68, 68, 0.08)',
-            color: '#ef4444',
+            color: 'var(--accent-rose)',
             fontWeight: '600',
             fontSize: '0.875rem',
             cursor: 'pointer',
@@ -454,7 +453,7 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
           }}
           className="sidebar-logout-btn"
         >
-          <LogOut size={16} color="#ef4444" />
+          <LogOut size={16} color="var(--accent-rose)" />
           <span>Đăng Xuất</span>
         </button>
       </div>
@@ -463,16 +462,16 @@ export default function Sidebar({ activeTab, setActiveTab, maintenanceCount, pen
       <div style={{
         padding: '16px',
         borderTop: '1px solid var(--border-color)',
-        background: 'rgba(15, 23, 42, 0.4)',
+        background: 'var(--bg-tertiary)',
         fontSize: '0.775rem',
         color: 'var(--text-muted)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-          <span>Kết Nối Server:</span>
-          <span className="badge badge-success" style={{ padding: '2px 6px', fontSize: '0.65rem' }}>🟢 Online PWA</span>
+          <span>{isDevMode ? 'Bản local' : 'NASUN'}</span>
+          <span className="badge badge-success" style={{ padding: '2px 6px', fontSize: '0.65rem' }}>{isDevMode ? 'Dữ liệu mẫu' : 'PWA'}</span>
         </div>
         <div style={{ fontSize: '0.7rem', opacity: 0.7 }}>
-          Mobile & Cloudflare Workers
+          {isDevMode ? 'Không kết nối Supabase' : 'Mobile & Cloudflare Workers'}
         </div>
       </div>
     </aside>

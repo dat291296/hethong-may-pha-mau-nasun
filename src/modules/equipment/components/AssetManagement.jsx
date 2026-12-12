@@ -893,17 +893,22 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
           <button type="button" aria-pressed={inventoryView === 'sold'} onClick={() => { setInventoryView('sold'); resetFilters(); }}>Máy đã bán · Bảo dưỡng</button>
         </nav>
         <WorkspaceFilterBar
-          search={searchTerm} onSearch={setSearchTerm} placeholder="Tìm mã, model, NPP hoặc seri…"
+          search={searchTerm} onSearch={setSearchTerm} placeholder="Mã, model, NPP, seri…"
           count={activeListCount} fields={inventoryView === 'sold' ? [] : activeSubTab === 'comboSets' ? setFields : deviceFields}
           quick={regionOptions} quickValue={workspaceRegion} onQuick={onWorkspaceRegionChange}
           quickLabel="Phạm vi miền" advancedLabel="Bộ lọc nâng cao"
+          inlineControl={<label className="asset-inline-select asset-mobile-region">Phạm vi miền
+            <select className="form-select" value={workspaceRegion} onChange={event => onWorkspaceRegionChange(event.target.value)}>
+              {regionOptions.map(({ value, label, count }) => <option key={value} value={value}>{label} · {count}</option>)}
+            </select>
+          </label>}
           onReset={() => { resetFilters(); onWorkspaceRegionChange('ALL'); }}
-          actions={inventoryView === 'managed' && <label className="asset-inline-select">Loại thiết bị
+          actions={inventoryView === 'managed' && <><label className="asset-inline-select">Loại thiết bị
             <select className="form-select" value={activeSubTab} onChange={event => setCategory(event.target.value)}>
               {categoryOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-          </label>}
-          inlineControl={inventoryView === 'managed' && <label className="asset-inline-select">Vị trí
+          </label>
+          <label className="asset-inline-select">Vị trí
             <select className="form-select" value={positionFilter} onChange={event => setPositionFilter(event.target.value)}>
               <option value="ALL">Tất cả vị trí</option>
               <option value="STOCK">Trong kho</option>
@@ -912,12 +917,11 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
               <option value="EXTERNAL_REPAIR">Đang sửa ngoài điểm</option>
               <option value="UNKNOWN">Chưa rõ vị trí</option>
             </select>
-          </label>}
+          </label></>}
         />
         {inventoryView === 'managed' && <>
-      {can('qr:scan') && <><div className="filter-scan-actions"><button className="btn btn-secondary" aria-expanded={showManualScan} onClick={()=>setShowManualScan(value=>!value)}>Nhập mã bộ máy</button></div>
-      {showManualScan && <form className="machine-serial-form" onSubmit={event => { event.preventDefault(); openScannedCode(scanInput); }}><label>Mã bộ máy<input className="form-input" required maxLength={160} value={scanInput} onChange={event => { setScanInput(event.target.value); setScanError(''); }} placeholder="Nhập hoặc quét mã bộ máy" /></label><button type="button" className="btn btn-secondary" onClick={()=>{setScanError('');setScanTargetField('profile');setShowScanSerialModal(true);}}>Quét mã bộ máy</button><button type="submit" className="btn btn-primary">Mở hồ sơ</button></form>}</>}
         <div className="asset-inventory-actions">
+          {can('qr:scan') && <button type="button" className="btn btn-secondary btn-sm asset-manual-code" aria-expanded={showManualScan} onClick={()=>setShowManualScan(value=>!value)}>Nhập mã bộ máy</button>}
           {activeSubTab !== 'comboSets' && (
             <>
               <button type="button" className="btn btn-secondary btn-sm" onClick={exportCurrentInventory}><FileSpreadsheet size={16} /><span>Xuất Excel</span></button>
@@ -930,7 +934,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
                 <FileSpreadsheet size={16} />
                 <span>Nhập Excel</span>
               </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleOpenAddDevice(activeSubTab.slice(0, -1))}>
+              <button type="button" className="btn btn-primary btn-sm asset-primary-action" onClick={() => handleOpenAddDevice(activeSubTab.slice(0, -1))}>
                 <PlusCircle size={16} />
                 <span>Thêm Thiết Bị Lẻ Vào Kho</span>
               </button>
@@ -941,6 +945,7 @@ export default function AssetManagement({ auditHistoryError = '', auditHistoryLo
             <><button type="button" className="btn btn-secondary btn-sm" onClick={exportCurrentInventory}><FileSpreadsheet size={16} /><span>Xuất bộ máy</span></button><button type="button" className="btn btn-secondary btn-sm asset-import-action" onClick={() => onOpenImportModal('systemSet')}><FileSpreadsheet size={16} /><span>Nhập bộ máy</span></button><button type="button" className="btn btn-primary btn-sm asset-primary-action" onClick={handleOpenAssembleModal}><PlusCircle size={16} /><span>Ghép bộ mới</span></button></>
           )}
         </div>
+        {can('qr:scan') && showManualScan && <form className="machine-serial-form" onSubmit={event => { event.preventDefault(); openScannedCode(scanInput); }}><label>Mã bộ máy<input className="form-input" required maxLength={160} value={scanInput} onChange={event => { setScanInput(event.target.value); setScanError(''); }} placeholder="Nhập hoặc quét mã bộ máy" /></label><button type="button" className="btn btn-secondary" onClick={()=>{setScanError('');setScanTargetField('profile');setShowScanSerialModal(true);}}>Quét mã bộ máy</button><button type="submit" className="btn btn-primary">Mở hồ sơ</button></form>}
         </>}
       </div>
       {inventoryView === 'sold' ? <>

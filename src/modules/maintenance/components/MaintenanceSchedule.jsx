@@ -1,3 +1,5 @@
+import CountBars from '../../../shared/components/CountBars.jsx';
+import Breakdown from '../../../shared/components/Breakdown.jsx';
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
 import { useVietnamDate } from '../../../shared/hooks/useVietnamDate.js';
 import { DataLoadingState, EmptyState } from '../../../shared/components/DataState.jsx';
@@ -12,19 +14,7 @@ import MaintenanceChecklist from './MaintenanceChecklist';
 import { confirmAction } from '../../../shared/utils/confirmDialog.js';
 import React, { useState, useMemo, useEffect } from 'react';
 import { CalendarClock, CheckCircle2, AlertTriangle, ShieldAlert, Wrench, Search, Edit3, Trash2, BarChart2, PieChart as PieChartIcon } from 'lucide-react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  Cell, 
-  PieChart, 
-  Pie, 
-  Legend 
-} from 'recharts';
+
 import { formatDateVN, calendarDaysUntil } from '../../../shared/utils/dateUtils.js';
 import { getSystemSetMissingFields } from '../../equipment/utils/systemSetValidation.js';
 import FloatingActionButton from '../../../shared/components/FloatingActionButton.jsx';
@@ -218,7 +208,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
       </div>
 
       {processedSets.filter(set => set.missingFields.length > 0).length > 0 && (
-        <div style={{ padding: '14px 16px', borderRadius: '10px', border: '1px solid rgba(239,68,68,0.45)', background: 'rgba(239,68,68,0.10)', fontSize: '0.82rem', color: '#fecaca' }}>
+        <div className="missing-data-notice">
           <strong>⚠️ Nhắc việc cho kỹ thuật viên:</strong> Có {processedSets.filter(set => set.missingFields.length > 0).length} bộ máy thiếu thông tin. Khi đến NPP bảo dưỡng, kiểm tra và bổ sung các mục được cảnh báo trước khi hoàn tất lịch bảo trì.
         </div>
       )}
@@ -230,38 +220,38 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
           <div>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--accent-cyan)', margin: 0 }}>🗺️ Kế Hoạch Công Tác Bảo Trì Năm {selectedYear}</h3>
-            <p role="status" style={{ fontSize: '0.9rem', margin: '6px 0 0' }}>
-              <strong>{countMaintenanceNpps(pendingAnnualWork).toLocaleString('vi-VN')} NPP</strong> còn máy chưa bảo trì trong năm
-              {regionWorkFilter !== 'ALL' && ` · ${regionWorkFilter}`}
-            </p>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>Theo dõi NPP đã bảo trì và danh sách cần đi công tác theo ba miền.</p>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><label htmlFor="maintenance-year" style={{ color: 'var(--text-muted)', fontSize: '.82rem' }}>Năm</label><select id="maintenance-year" className="form-select" aria-label="Chọn năm bảo trì" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>{maintenanceYears.map(year => <option key={year} value={year}>{year}</option>)}</select><button className={`btn btn-sm ${regionWorkFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setRegionWorkFilter('ALL')}>Cả 3 miền</button></div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><label htmlFor="maintenance-year" style={{ color: 'var(--text-muted)', fontSize: '.82rem' }}>Năm</label><select id="maintenance-year" className="form-select" style={{ width: 'auto' }} aria-label="Chọn năm bảo trì" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>{maintenanceYears.map(year => <option key={year} value={year}>{year}</option>)}</select><button className={`btn btn-sm ${regionWorkFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setRegionWorkFilter('ALL')}>Cả 3 miền</button></div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '12px' }}>
           {annualRegionPlan.map((group, index) => {
-            const colors = ['#38bdf8', '#f59e0b', '#10b981'];
+            const colors = ['var(--accent-blue)', 'var(--accent-amber)', 'var(--accent-emerald)'];
             const color = colors[index];
             return (
-              <div key={group.region} onClick={() => setRegionWorkFilter(group.region)} style={{ padding: '14px', borderRadius: '10px', cursor: 'pointer', background: regionWorkFilter === group.region ? `${color}20` : 'rgba(15,23,42,0.55)', border: `1px solid ${regionWorkFilter === group.region ? color : 'var(--border-color)'}` }}>
+              <div key={group.region} className="maintenance-region" style={{ '--region-color': color }}
+                data-selected={regionWorkFilter === group.region} onClick={() => setRegionWorkFilter(group.region)}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color }}>{group.region}</strong>
+                  <button type="button" className="maintenance-region-name" aria-pressed={regionWorkFilter === group.region}>
+                    {group.region}{regionWorkFilter === group.region && ' ✓'}
+                  </button>
                   <span style={{ fontSize: '1.1rem', fontWeight: '900', color }}>{group.progress}%</span>
                 </div>
-                <div style={{ height: '7px', background: 'rgba(255,255,255,0.08)', borderRadius: '999px', overflow: 'hidden', margin: '10px 0' }}>
+                <div style={{ height: '7px', background: 'var(--border-color)', borderRadius: '999px', overflow: 'hidden', margin: '10px 0' }}>
                   <div style={{ width: `${group.progress}%`, height: '100%', background: color }} />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.78rem' }}>
-                  <div style={{ padding: '8px', borderRadius: '7px', background: 'rgba(16,185,129,0.10)' }}><span style={{ color: 'var(--text-muted)' }}>Bộ máy đã bảo trì</span><div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#34d399' }}>{group.maintained.length}/{group.total}</div></div>
-                  <div style={{ padding: '8px', borderRadius: '7px', background: 'rgba(244,63,94,0.10)' }}><span style={{ color: 'var(--text-muted)' }}>NPP còn máy chưa bảo trì</span><div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#fb7185' }}>{countMaintenanceNpps(group.pending)}</div></div>
+                  <div className="maintenance-count is-done"><span>Đã bảo trì</span><strong>{group.maintained.length}/{group.total}</strong></div>
+                  <div className="maintenance-count is-pending"><span>NPP còn máy chưa bảo trì</span><strong>{countMaintenanceNpps(group.pending)}</strong></div>
                 </div>
-                <details onClick={event => event.stopPropagation()} style={{ marginTop: '10px', fontSize: '0.75rem' }}>
-                  <summary style={{ cursor: 'pointer', color: '#34d399', fontWeight: '700' }}>Bộ máy đã bảo trì ({group.maintained.length})</summary>
-                  <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.maintained.length === 0 ? 'Chưa có' : group.maintained.map(set => <div key={set.setCode}>✓ {set.nppName} — {formatDateVN(set.lastMaintenanceDate)}</div>)}</div>
+                <details onClick={event => event.stopPropagation()} style={{ marginTop: '10px', fontSize: '0.85rem' }}>
+                  <summary style={{ cursor: 'pointer', color: 'var(--accent-emerald)', fontWeight: '700' }}>NPP đã bảo trì ({group.maintained.length})</summary>
+                  <div style={{ marginTop: '5px', color: 'var(--text-main)', lineHeight: 1.6 }}>{group.maintained.length === 0 ? 'Chưa có' : group.maintained.map(set => <div key={set.setCode}>✓ {set.nppName} — {formatDateVN(set.lastMaintenanceDate)}</div>)}</div>
                 </details>
-                <details onClick={event => event.stopPropagation()} style={{ marginTop: '6px', fontSize: '0.75rem' }}>
-                  <summary style={{ cursor: 'pointer', color: '#fb7185', fontWeight: '700' }}>NPP cần đi bảo trì ({group.pending.length})</summary>
-                  <div style={{ marginTop: '5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{group.pending.length === 0 ? 'Đã hoàn thành khu vực' : group.pending.map(set => <div key={set.setCode}>• {set.nppName} [{displayEquipmentCode(set)}]</div>)}</div>
+                <details onClick={event => event.stopPropagation()} style={{ marginTop: '6px', fontSize: '0.85rem' }}>
+                  <summary style={{ cursor: 'pointer', color: 'var(--accent-rose)', fontWeight: '700' }}>NPP cần đi bảo trì ({group.pending.length})</summary>
+                  <div style={{ marginTop: '5px', color: 'var(--text-main)', lineHeight: 1.6 }}>{group.pending.length === 0 ? 'Đã hoàn thành khu vực' : group.pending.map(set => <div key={set.setCode}>• {set.nppName} [{displayEquipmentCode(set)}]</div>)}</div>
                 </details>
               </div>
             );
@@ -270,16 +260,16 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
 
         <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--border-color)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
-            <strong style={{ fontSize: '0.86rem' }}>📋 Danh sách cần xếp lịch: {pendingAnnualWork.length} bộ máy {regionWorkFilter !== 'ALL' ? `— ${regionWorkFilter}` : ''}</strong>
+            <strong style={{ fontSize: '0.86rem' }}>📋 Danh sách cần xếp lịch: {pendingAnnualWork.length} bộ máy tại {countMaintenanceNpps(pendingAnnualWork)} NPP {regionWorkFilter !== 'ALL' ? `— ${regionWorkFilter}` : ''}</strong>
             <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Ưu tiên: quá hạn/chưa có lịch → hạn gần nhất → mã bộ máy tăng dần</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '310px', overflowY: 'auto' }}>
-            {pendingAnnualWork.length === 0 ? <div style={{ padding: '14px', color: '#34d399', textAlign: 'center' }}>✓ Đã hoàn thành bảo trì trong năm cho khu vực đang chọn.</div> : pendingAnnualWork.map(set => {
+            {pendingAnnualWork.length === 0 ? <div style={{ padding: '14px', color: 'var(--accent-emerald)', textAlign: 'center' }}>✓ Đã hoàn thành bảo trì trong năm cho khu vực đang chọn.</div> : pendingAnnualWork.map(set => {
               const dueDate = set.nextMaintenanceDue ? new Date(set.nextMaintenanceDue) : null;
               const remainingDays = calendarDaysUntil(set.nextMaintenanceDue, today); const isOverdue = remainingDays !== null && remainingDays < 0;
               return (
-                <div key={`${set.normalizedRegion}-${set.setCode}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', alignItems: 'center', padding: '9px 10px', borderRadius: '7px', background: isOverdue ? 'rgba(244,63,94,0.09)' : 'rgba(15,23,42,0.50)', fontSize: '0.76rem' }}>
-                  <strong style={{ color: isOverdue ? '#fb7185' : 'var(--accent-cyan)' }}>{set.normalizedRegion}</strong>
+                <div key={`${set.normalizedRegion}-${set.setCode}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', alignItems: 'center', padding: '9px 10px', borderRadius: '7px', background: isOverdue ? 'rgba(244,63,94,0.09)' : 'var(--bg-tertiary)', fontSize: '0.76rem' }}>
+                  <strong style={{ color: isOverdue ? 'var(--accent-rose)' : 'var(--accent-cyan)' }}>{set.normalizedRegion}</strong>
                   <span><strong>{set.nppName}</strong><br /><span style={{ color: 'var(--text-muted)' }}>{displayEquipmentCode(set)}</span></span>
                   <span>{set.province || set.region}</span>
                   <span>{!dueDate || Number.isNaN(dueDate.getTime()) ? <span className="badge badge-warning">Chưa có lịch</span> : isOverdue ? <span className="badge badge-danger">Quá hạn {formatDateVN(set.nextMaintenanceDue)}</span> : <span className="badge badge-info">Hạn {formatDateVN(set.nextMaintenanceDue)}</span>}</span>
@@ -300,23 +290,8 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Tổng: {processedSets.length} bộ máy</span>
           </div>
-          <div style={{ height: '190px', width: '100%' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyStats} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
-                <Tooltip 
-                  contentStyle={{ background: '#1e293b', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '0.8rem' }}
-                  labelStyle={{ color: 'var(--accent-cyan)', fontWeight: 'bold' }}
-                />
-                <Bar dataKey="count" name="Số bộ máy đến hạn" fill="var(--accent-blue)" radius={[4, 4, 0, 0]}>
-                  {monthlyStats.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.overdue > 0 ? '#f43f5e' : 'var(--accent-blue)'} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div style={{ maxHeight: '300px', overflowY: 'auto', width: '100%' }}>
+            <CountBars rows={monthlyStats.map(row => ({...row,color:row.overdue ? "var(--accent-rose)" : "var(--accent-blue)"}))} />
           </div>
         </div>
 
@@ -327,32 +302,8 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
               <PieChartIcon size={16} /> Tỷ Lệ Tình Trạng Bảo Trì
             </span>
           </div>
-          <div style={{ height: '190px', width: '100%' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={statusPieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={75}
-                  paddingAngle={4}
-                  dataKey="value"
-                >
-                  {statusPieData.map((entry, index) => (
-                    <Cell key={`pie-cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip 
-                  contentStyle={{ background: '#1e293b', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '0.8rem' }}
-                />
-                <Legend 
-                  verticalAlign="bottom" 
-                  height={30} 
-                  formatter={(val) => <span style={{ fontSize: '0.75rem', color: 'var(--text-main)' }}>{val}</span>} 
-                />
-              </PieChart>
-            </ResponsiveContainer>
+          <div style={{ maxHeight: '300px', overflowY: 'auto', width: '100%' }}>
+            <Breakdown rows={statusPieData} />
           </div>
         </div>
       </div>

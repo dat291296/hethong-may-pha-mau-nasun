@@ -85,6 +85,7 @@ export function summarizeInstalledFleet(sets, points, parentId = '') {
   const counts = { NPP: 0, C2: 0, RUNNING: 0, DEGRADED: 0, STOPPED: 0, EXTERNAL_REPAIR: 0, UNKNOWN: 0 };
   const regions = new Map(['Miền Bắc', 'Miền Trung', 'Miền Nam'].map(name => [name, { name, count: 0, installed: 0 }]));
   const models = new Map();
+  const installedByType = { NPP: 0, C2: 0 };
   const pointIds = new Set();
   const installed = sets.filter(set => {
     const point = byId.get(set.nppId);
@@ -93,6 +94,7 @@ export function summarizeInstalledFleet(sets, points, parentId = '') {
   });
   for (const set of installed) {
     if (!pointIds.has(set.nppId)) counts[byId.get(set.nppId)?.pointType === 'C2' ? 'C2' : 'NPP']++;
+    installedByType[byId.get(set.nppId)?.pointType === 'C2' ? 'C2' : 'NPP']++;
     pointIds.add(set.nppId);
     counts[operatingState(set)]++;
     const region = regions.get(byId.get(set.nppId)?.region || set.region);
@@ -101,7 +103,7 @@ export function summarizeInstalledFleet(sets, points, parentId = '') {
     models.set(model, (models.get(model) || 0) + 1);
   }
   return {
-    ...counts, installed, active: counts.RUNNING + counts.DEGRADED,
+    ...counts, installed, installedByType, active: counts.RUNNING + counts.DEGRADED,
     regionalCounts: [...regions.values()],
     modelChartData: Array.from(models, ([name, value]) => ({ name, value })),
   };

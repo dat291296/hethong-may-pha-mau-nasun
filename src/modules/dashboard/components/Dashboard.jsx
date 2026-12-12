@@ -1,3 +1,6 @@
+import { OverviewWork, InventoryOverview } from './OverviewWork.jsx';
+import { installationDate } from '../lib/overview.js';
+import { buildSystemHealth } from '../lib/systemHealth.js';
 import DashboardReliabilityCharts from './DashboardReliabilityCharts.jsx';
 import DashboardOperationsCharts from './DashboardOperationsCharts.jsx';
 import { displayEquipmentCode } from '../../equipment/lib/equipmentCodes.js';
@@ -8,11 +11,12 @@ import { requiresRepairReturn, repairReturnLabel } from '../../repairs/lib/repai
 import { useVietnamDate } from '../../../shared/hooks/useVietnamDate.js';
 import {matchesSearch} from '../../../shared/workspace/workspaceFilters.js';
 import { WorkspaceRegionContext } from '../../../shared/hooks/useWorkspaceState.js';
-import { WAREHOUSE_REGIONS, summarizeInstalledFleet } from '../../equipment/lib/machineLifecycle.js';
+import { warehouseLabel, WAREHOUSE_REGIONS, WAREHOUSE_LABELS, summarizeInstalledFleet } from '../../equipment/lib/machineLifecycle.js';
 import { dashboardPeriod, dashboardRecordDate, filterDashboardRecords, devicesForDashboardPeriod } from '../lib/dashboardSummary.js';
 import { findAssignedDevice } from '../../equipment/lib/deviceEdit.js';
 import React, { useState, useMemo, useContext, useEffect, lazy, Suspense } from 'react';
 import { 
+  HeartPulse,
   CheckCircle2, 
   ArrowUpRight, 
   RefreshCw, 
@@ -41,10 +45,9 @@ export default function Dashboard({
   nppsReady = true,
   machinesReady = true,
   inventoryReady = true,
+  slotsReady, loadSlots, loadError,
   repairsReady = true,
   fetchTicketDetails,
-  brand = 'ALL',
-  withdrawalHistory,
   replacementEvents=[],replacementHistoryError='',
   systemSets: allSystemSets = [],
   npps: allNpps = [],
@@ -58,11 +61,16 @@ export default function Dashboard({
   onNavigateWorkspace,
   onOpenMachineProfile,
   onOpenNewInstallation,
-  onRegionChange
+  onRegionChange,
+  brand, withdrawalHistory
 }) {
   const appSettings = useAppSettings();
   const today = useVietnamDate();
   const [timeFilter, setTimeFilter] = useState(() => ({ mode: 'ALL', DAY: today, MONTH: today.slice(0, 7), YEAR: today.slice(0, 4) }));
+  const [ticketDates, setTicketDates] = useState({from:'', to:''});
+  const {from, to} = ticketDates;
+  const validDates = !(from && to && from > to);
+  const [filtersOpen,setFiltersOpen] = useState(false);
   const period = useMemo(() => dashboardPeriod(timeFilter.mode, timeFilter[timeFilter.mode]), [timeFilter]);
   const fleetTotalsReady = machinesReady && nppsReady;
   const workReady = machinesReady && repairsReady;
@@ -85,27 +93,27 @@ export default function Dashboard({
     computer: allComputers, dispenser: allDispensers, mixer: allMixers, printer: allPrinters,
   }), [allComputers, allDispensers, allMixers, allPrinters]);
   const systemSets = fleet.installed;
-  const c2Installed = systemSets.filter(set => catalogById.get(set.nppId)?.pointType === 'C2').length;
-  const repairTickets = useMemo(() => {
-    const rows = filterDashboardRecords(allRepairTickets, ['date', 'createdAt', 'created_at'], period);
-    if (!filterPoints) return rows;
-    const pointIds = new Set(matchingPoints.map(point => point.id));
-    return rows.filter(ticket => pointIds.has(ticket.nppId));
-  }, [allRepairTickets, period, filterPoints, matchingPoints]);
-  const reliabilityTickets = useMemo(() => repairTickets.flatMap(ticket => {
-    const date = dashboardRecordDate(ticket.date);
-    return date ? [{ ...ticket, date }] : [];
-  }), [repairTickets]);
+  const scopedTickets = useMemo(() => {
+    const ids = new Set(matchingPoints.map(point => point.id));
+    return allRepairTickets.filter(ticket => !filterPoints || ids.has(ticket.nppId)).map(ticket => ({
+      ...ticket, date: dashboardRecordDate(ticket.date || ticket.createdAt || ticket.created_at) || '',
+    }));
+  }, [allRepairTickets, filterPoints, matchingPoints]);
+  const health = useMemo(() => buildSystemHealth({
+    machines: scopedFleet.installed, devices: devicesForHealth, tickets: scopedTickets,
+    events: replacementEvents, npps: matchingPoints, from, to, includeStable: false,
+  }), [scopedFleet, devicesForHealth, scopedTickets, replacementEvents, matchingPoints, from, to]);
+  const repairTickets = from || to ? health.tickets : scopedTickets;
+  const inventory = useMemo(() => ({
+    systemSets:allSystemSets, npps:allNpps, computers:allComputers, dispensers:allDispensers, mixers:allMixers, printers:allPrinters,
+  }), [allSystemSets,allNpps,allComputers,allDispensers,allMixers,allPrinters]);
   const npps = useMemo(() => {
     if (!period.active) return allNpps;
     const ids = new Set(systemSets.map(set => set.nppId));
     return allNpps.filter(npp => ids.has(npp.id));
   }, [allNpps, systemSets, period.active]);
-  const dispensers = useMemo(() => period.active ? devicesForDashboardPeriod(allDispensers, systemSets, 'dispenser') : allDispensers, [allDispensers, systemSets, period.active]);
-  const mixers = useMemo(() => period.active ? devicesForDashboardPeriod(allMixers, systemSets, 'mixer') : allMixers, [allMixers, systemSets, period.active]);
   const computers = useMemo(() => period.active ? devicesForDashboardPeriod(allComputers, systemSets, 'computer') : allComputers, [allComputers, systemSets, period.active]);
-  const printers = useMemo(() => period.active ? devicesForDashboardPeriod(allPrinters, systemSets, 'printer') : allPrinters, [allPrinters, systemSets, period.active]);
-  const undatedSets = useMemo(() => allSystemSets.length - filterDashboardRecords(allSystemSets, ['installDate', 'installedDate', 'install_date', 'installed_date'], { active: true, valid: true, start: '0001-01-01', end: '9999-12-31' }).length, [allSystemSets]);
+  const undatedSets = scopedFleet.installed.filter(machine => !installationDate(machine)).length;
   // Region data for chart
   const workspaceRegion = useContext(WorkspaceRegionContext);
   const regionalCounts = fleet.regionalCounts.filter(item => workspaceRegion === 'ALL' || item.name === workspaceRegion);
@@ -128,11 +136,12 @@ export default function Dashboard({
   const [reportOpened, setReportOpened] = useState(false);
   const [allocatedOpen, setAllocatedOpen] = useState(false);
   const [repairHistoryOpen, setRepairHistoryOpen] = useState(false);
-  useEffect(() => { setDashboardPage(1); setRepairPage(1); setSelectedNppHistory(null); }, [period]);
+  useEffect(() => { setDashboardPage(1); setRepairPage(1); setSelectedNppHistory(null); }, [period,from,to,pointSearch,pointTypeFilter]);
 
 
   // Sắp xếp bộ máy mới lắp đặt gần nhất lên đầu
   const [allocatedSearch,setAllocatedSearch]=useState('');
+  const showTotals = fleetTotalsReady && period.valid;
   useEffect(()=>setDashboardPage(1),[allocatedSearch, pointTypeFilter, pointSearch]);
   const pointsById = catalogById;
   const nppNames = useMemo(() => new Map(npps.map(npp => [npp.id, npp.name])), [npps]);
@@ -148,10 +157,7 @@ export default function Dashboard({
       return String(b.setCode || b.id || '').localeCompare(String(a.setCode || a.id || ''), undefined, { numeric: true, sensitivity: 'base' });
     });
   }, [systemSets, allocatedOpen]);
-  const sortedAllocatedSets = useMemo(() => sortedSystemSets.filter(machine =>
-    matchesSearch(allocatedSearch, [machine.nppName, machine.nppId, displayEquipmentCode(machine), machine.setCode, nppNames.get(machine.nppId)])),
-    [sortedSystemSets, nppNames, allocatedSearch]);
-
+  const sortedAllocatedSets = useMemo(() => sortedSystemSets.filter(machine => matchesSearch(allocatedSearch, [machine.nppName, machine.nppId, displayEquipmentCode(machine), machine.setCode, nppNames.get(machine.nppId)])), [sortedSystemSets, nppNames, allocatedSearch]);
 
   const totalAllocatedPages = Math.ceil(sortedAllocatedSets.length / dashboardPageSize) || 1;
   const dashboardPage = Math.min(requestedDashboardPage, totalAllocatedPages);
@@ -224,56 +230,84 @@ export default function Dashboard({
   return (
     <div className="workspace-screen dashboard-screen">
       <header className="dashboard-design-heading">
-        <div><h1>Tổng quan bộ máy pha màu</h1><p>Theo dõi bộ máy đang lắp tại các điểm NPP và C2.</p></div>
-        <button type="button" className="btn btn-secondary" disabled={!detailsReady} onClick={() => openDetails('dashboard-health')}>Sức khỏe bộ máy ↗</button>
+        <div>
+          <h1>Vận hành bộ máy</h1>
+          {showTotals && !systemSets.length && <p role="status">Không có bộ máy phù hợp với bộ lọc.</p>}
+        </div>
+        <button type="button" className="btn btn-secondary" disabled={!detailsReady} onClick={() => openDetails('dashboard-health')}><HeartPulse size={18} aria-hidden="true" /> Sức khỏe<span className="health-button-extra"> bộ máy</span></button>
       </header>
-      <section className="dashboard-design-filters" aria-label="Lọc tổng quan">
+      <button className="btn btn-secondary overview-filter-toggle" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}>
+        <Filter size={16}/> Bộ lọc · {workspaceRegion==='ALL'?'Cả 3 miền':workspaceRegion} {pointTypeFilter} {(period.active||from||to||pointSearch)?'· Đang lọc':''}
+      </button>
+      <section data-expanded={filtersOpen} className="dashboard-design-filters" aria-label="Lọc tổng quan">
         <label>Ngày lắp đặt<select className="form-select" value={timeFilter.mode} onChange={event => setTimeFilter(previous => ({...previous, mode:event.target.value}))}><option value="ALL">Tất cả thời gian</option><option value="DAY">Theo ngày</option><option value="MONTH">Theo tháng</option><option value="YEAR">Theo năm</option></select></label>
         {timeFilter.mode !== 'ALL' && <label>{timeFilter.mode === 'YEAR' ? 'Năm' : timeFilter.mode === 'MONTH' ? 'Tháng' : 'Ngày'}<input className="form-input" aria-invalid={!period.valid} type={timeFilter.mode === 'YEAR' ? 'number' : timeFilter.mode === 'MONTH' ? 'month' : 'date'} value={timeFilter[timeFilter.mode]} onChange={event=>setTimeFilter(previous=>({...previous,[previous.mode]:event.target.value}))}/></label>}
-        <label>Miền<select className="form-select" value={workspaceRegion} disabled={!onRegionChange} onChange={event=>onRegionChange?.(event.target.value)}><option value="ALL">Cả 3 miền</option>{WAREHOUSE_REGIONS.map(region=><option key={region}>{region}</option>)}<option value="UNASSIGNED">Chưa xác định miền</option><option value="NO_REGION" disabled>Chưa được phân miền</option></select></label>
+        <label>Miền<select className="form-select" value={workspaceRegion} disabled={!onRegionChange} onChange={event=>onRegionChange?.(event.target.value)}><option value="ALL">Cả 3 miền</option>{WAREHOUSE_REGIONS.map(region=><option key={region}>{region}</option>)}<option value="UNASSIGNED">Chưa xác định miền</option></select></label>
         <label>Loại điểm<select className="form-select" value={pointTypeFilter} onChange={event=>setPointTypeFilter(event.target.value)}><option value="">NPP & C2</option><option value="NPP">NPP</option><option value="C2">C2</option></select></label>
-        <label>Tìm điểm lắp<input type="search" className="form-input" placeholder="Tên hoặc mã NPP/C2" value={pointSearch} onChange={event => setPointSearch(event.target.value)} /></label>
+        <label>Tìm điểm lắp<input type="search" className="form-input" placeholder="Tên hoặc mã" value={pointSearch} onChange={event => setPointSearch(event.target.value)} /></label>
+        <label>Phiếu sửa từ ngày<input type="date" className="form-input" value={from} onChange={e=>setTicketDates({...ticketDates,from:e.target.value})}/></label>
+        <label>Đến ngày<input type="date" className="form-input" value={to} onChange={e=>setTicketDates({...ticketDates,to:e.target.value})}/></label>
+        {(from||to||pointSearch||pointTypeFilter||period.active) && <button className="btn btn-secondary" onClick={()=>{
+          setTicketDates({from:'',to:''});setTimeFilter({...timeFilter,mode:'ALL'});setPointSearch('');setPointTypeFilter('');
+        }}>Xóa lọc ngày và điểm</button>}
       </section>
+      {!validDates && <p role="alert">Ngày bắt đầu kỳ phiếu phải trước hoặc bằng ngày kết thúc.</p>}
       {!period.valid && <p role="alert">Chọn thời gian hợp lệ để xem số liệu.</p>}
       {period.active && undatedSets > 0 && <p className="resource-muted">{undatedSets} bộ chưa có ngày lắp, không được tính trong kỳ đã chọn.</p>}
-      <section className="glass-panel installed-machines" aria-labelledby="installed-machines">
-        <div className="installed-machines-grid">
-          <div className="installed-machines-total">
-            <h2 id="installed-machines">Tổng số bộ máy đã lắp</h2>
-            <strong>{fleetTotalsReady ? systemSets.length : '—'} <small>bộ</small></strong>
-          </div>
-          <div className="installed-machines-part"><span>Lắp tại NPP</span><strong>{fleetTotalsReady ? systemSets.length - c2Installed : '—'} <small>bộ</small></strong></div>
-          <div className="installed-machines-part installed-machines-c2"><span>Lắp tại C2</span><strong>{fleetTotalsReady ? c2Installed : '—'} <small>bộ</small></strong></div>
+      <section className="installed-summary" aria-labelledby="installed-title" aria-busy={!fleetTotalsReady}>
+        <div className="installed-total">
+          <h2 id="installed-title">Tổng số bộ máy đã lắp</h2>
+          <strong>{showTotals ? systemSets.length : '—'} <small>bộ</small></strong>
         </div>
-        <button type="button" className="btn btn-secondary" disabled={!detailsReady} onClick={() => { setAllocatedOpen(true); openDetails('dashboard-allocated'); }}>Xem danh sách đã lắp →</button>
+        <dl>
+          {['NPP', 'C2'].map(type => <div key={type}>
+            <dt>Lắp tại {type}</dt>
+            <dd>{showTotals ? fleet.installedByType[type] : '—'} <small>bộ</small></dd>
+          </div>)}
+        </dl>
+        <button type="button" className="btn btn-primary" disabled={!detailsReady || !showTotals}
+          aria-controls={detailsReady ? 'dashboard-allocated' : undefined}
+          onClick={() => {
+            setAllocatedSearch('');
+            setDashboardPage(1);
+            setAllocatedOpen(true);
+            openDetails('dashboard-allocated');
+          }}>
+          Xem danh sách đã lắp <ArrowUpRight size={16} aria-hidden="true" />
+        </button>
       </section>
-      {appSettings.showCharts && machinesReady && <section id="dashboard-charts" className="dashboard-primary-charts" aria-labelledby="dashboard-chart-heading">
-      <h2 id="dashboard-chart-heading">Biểu đồ tổng quan</h2>
+      {appSettings.showOperations && detailsReady && nppsReady && validDates &&
+        <OverviewWork machines={scopedFleet.installed} tickets={scopedTickets} health={health} today={today}
+          onMachine={onOpenMachineProfile} navigate={onNavigateWorkspace} region={workspaceRegion}
+          slots={slotsReady ? allDispensers : null} loadSlots={loadSlots} loadError={loadError} />}
+      {appSettings.showCharts && fleetTotalsReady && period.valid && <details open id="dashboard-charts" className="dashboard-primary-charts" aria-labelledby="dashboard-chart-heading">
+      <summary id="dashboard-chart-heading">Phân bố bộ máy</summary>
+      {brand==='ALL' && <div className="brand-split">{['Nasun','Natos'].map(name=><span key={name}>{name.toUpperCase()} · <strong>{systemSets.filter(machine=>(catalogById.get(machine.nppId)?.brand || 'Nasun').trim().toLowerCase()===name.toLowerCase()).length} bộ</strong></span>)}</div>}
       <Suspense fallback={<DataLoadingState label="Đang tải biểu đồ…" />}>
-        <DashboardCharts regionChartData={regionChartData} modelChartData={modelChartData} />
+        <DashboardCharts onRegionChange={onRegionChange} regionChartData={regionChartData} modelChartData={modelChartData} />
       </Suspense>
-      </section>}
-      {appSettings.showCharts && appSettings.showOperations && <DashboardOperationsCharts
-        machines={systemSets} tickets={repairTickets} machinesReady={fleetTotalsReady} repairsReady={repairsReady}
+      </details>}
+      {appSettings.showCharts && validDates && <details className="dashboard-chart-group" open><summary>Phiếu sửa chữa và bảo trì</summary>
+      <DashboardOperationsCharts
+        machines={scopedFleet.installed} tickets={repairTickets} machinesReady={fleetTotalsReady} repairsReady={repairsReady}
         today={today} onOpenRepairs={() => openDetails('repair-tracking-section')}
         onOpenMaintenance={() => onNavigateWorkspace?.('maintenance')}
-      />}
-      {appSettings.showCharts && period.valid && <DashboardReliabilityCharts
-        machines={scopedFleet.installed} devices={devicesForHealth} tickets={reliabilityTickets}
+      />
+      <DashboardReliabilityCharts health={health} tickets={health.tickets}
         incidentsReady={repairsReady && (!filterPoints || nppsReady)} ratesReady={detailsReady && nppsReady}
         onOpenRepairs={() => openDetails('repair-tracking-section')}
-        onOpenHealth={() => openDetails('dashboard-health')} />}
+        onOpenHealth={() => openDetails('dashboard-health')} /></details>}
       {detailsReady && <details id="dashboard-health" className="dashboard-chart-group health-chart-group" onToggle={event=>setHealthOpen(event.currentTarget.open)}>
-        <summary>Sức khỏe bộ máy pha màu</summary>
-        {healthOpen && <Suspense fallback={<DataLoadingState label="Đang tải sức khỏe hệ thống…" />}><SystemHealthPanel machines={systemSets} devices={{computer:computers,dispenser:dispensers,mixer:mixers,printer:printers}} tickets={allRepairTickets} events={replacementEvents} npps={npps} historyError={replacementHistoryError} onNavigate={onNavigateWorkspace} /></Suspense>}
+        <summary>Sức khỏe bộ máy · Xu hướng 12 tháng, tái lỗi và Top 5</summary>
+        {healthOpen && <Suspense fallback={<DataLoadingState label="Đang tải sức khỏe hệ thống…" />}><SystemHealthPanel machines={scopedFleet.installed} devices={devicesForHealth} tickets={scopedTickets} events={replacementEvents} npps={matchingPoints} today={today} ticketDates={ticketDates} setTicketDates={setTicketDates} historyError={replacementHistoryError} onNavigate={onNavigateWorkspace} /></Suspense>}
       </details>}
       {detailsReady && <details id="dashboard-allocated" open={allocatedOpen} className="dashboard-chart-group" onToggle={event => setAllocatedOpen(event.currentTarget.open)}>
         <summary>Bộ máy cấp phát · {systemSets.length} bộ</summary>
         {allocatedOpen && <div className="dashboard-table-content">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>Danh Mục Bộ Máy Cấp Phát & Lịch Sử Xử Lý Thiết Bị</span><input className="form-input" aria-label="Tìm NPP trong bộ máy cấp phát" placeholder="Tìm tên NPP, mã NPP hoặc mã bộ máy..." value={allocatedSearch} onChange={event=>setAllocatedSearch(event.target.value)} style={{maxWidth:340}}/>
+            <h3 style={{ flexWrap: 'wrap', fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>Danh sách đã lắp</span><input className="form-input" aria-label="Tìm NPP trong bộ máy cấp phát" placeholder="Tìm tên NPP, mã NPP hoặc mã bộ máy..." value={allocatedSearch} onChange={event=>setAllocatedSearch(event.target.value)} style={{maxWidth:340}}/>
               <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>Tổng {sortedAllocatedSets.length} bộ</span>
             </h3>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -375,7 +409,7 @@ export default function Dashboard({
                             gap: '4px', 
                             marginTop: '4px',
                             background: 'rgba(168,85,247,0.18)',
-                            color: '#c084fc',
+                            color: 'var(--accent-purple)',
                             border: '1px solid rgba(168,85,247,0.4)',
                             fontWeight: '700'
                           }}
@@ -637,7 +671,24 @@ export default function Dashboard({
       </div>}
       </details>}
 
-      {repairsReady && <details id="repair-tracking-section" className="dashboard-chart-group" onToggle={event => setRepairHistoryOpen(event.currentTarget.open)}>
+      {machinesReady && <details className="dashboard-chart-group dashboard-warehouse"><summary>Tồn kho thiết bị và bộ đã thu hồi</summary>
+        <p className="resource-muted">Bộ chưa lắp và đã thu hồi được theo dõi riêng, theo miền đang quản lý. Không tính vào bộ đang hoạt động.</p>
+        {inventoryReady && nppsReady && <InventoryOverview data={inventory} navigate={onNavigateWorkspace}/>}
+        <div className="dashboard-warehouse-grid">{[...WAREHOUSE_REGIONS, ''].map(region => {
+          const rows = allSystemSets.filter(set => {
+            if (!['TRONG_KHO', 'DA_THU_HOI'].includes(set.status)) return false;
+            const warehouseRegion = set.status === 'DA_THU_HOI' && !set.warehouseState ? '' : set.region;
+            return region ? warehouseRegion === region : !WAREHOUSE_REGIONS.includes(warehouseRegion);
+          });
+          if (!rows.length && (!region || (workspaceRegion !== 'ALL' && workspaceRegion !== region))) return null;
+          return <details key={region || 'unknown'}><summary>{warehouseLabel(region)} · {rows.length} bộ</summary>
+            {rows.length ? <ul>{rows.map(set => <li key={set.setCode || set.id}><button className="btn btn-secondary" onClick={() => onOpenMachineProfile?.(set)}>{displayEquipmentCode(set)} · Mở hồ sơ</button><span>{WAREHOUSE_LABELS[set.warehouseState] || 'Chưa xác nhận tình trạng kho'}</span></li>)}</ul> : <p>Chưa có bộ máy.</p>}
+          </details>;
+        })}</div>
+      </details>}
+
+      <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} period={period} initiallyOpen={false} />
+      {repairsReady && validDates && <details id="repair-tracking-section" className="dashboard-chart-group" onToggle={event => setRepairHistoryOpen(event.currentTarget.open)}>
         <summary>Lịch sử sửa chữa và đổi trả · {repairTickets.length} phiếu</summary>
         {repairHistoryOpen && <div className="dashboard-table-content">
 
@@ -673,7 +724,7 @@ export default function Dashboard({
           gap: '12px', 
           marginBottom: '20px', 
           flexWrap: 'wrap', 
-          background: 'rgba(0,0,0,0.2)', 
+          background: 'var(--bg-tertiary)',
           padding: '14px', 
           borderRadius: '10px',
           border: '1px solid var(--border-color)'
@@ -845,7 +896,7 @@ export default function Dashboard({
                               gap: '4px', 
                               fontWeight: '700',
                               background: 'rgba(168,85,247,0.18)',
-                              color: '#c084fc',
+                              color: 'var(--accent-purple)',
                               border: '1px solid rgba(168,85,247,0.4)'
                             }}
                           >
@@ -992,21 +1043,18 @@ export default function Dashboard({
       </div>}
       </details>}
 
-      <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion}
-        period={period} initiallyOpen={false} />
-
       {/* DETAIL MODAL: NPP REPAIR & REPLACEMENT HISTORY */}
-      {appSettings.showReport && <details id="dashboard-report" className="dashboard-chart-group" onToggle={event => {
+      {appSettings.showReport && validDates && <details id="dashboard-report" className="dashboard-chart-group" onToggle={event => {
         if (event.currentTarget.open) setReportOpened(true);
       }}>
         <summary><FileText size={18} aria-hidden="true" /> Xuất báo cáo A4</summary>
         {!detailsReady && <DataLoadingState label="Đang tải dữ liệu báo cáo…" />}
         {detailsReady && reportOpened && <Suspense fallback={<DataLoadingState label="Đang tải báo cáo…" />}>
-          <DashboardReport key={period.active && period.valid ? period.start + period.end : 'default'} brand={brand}
+          <DashboardReport key={from+to} brand={brand}
             machines={scopedFleet.installed} npps={matchingPoints} filterPoints={filterPoints}
             devices={{ computer: allComputers, dispenser: allDispensers, mixer: allMixers, printer: allPrinters }}
             events={replacementEvents} fetchTicketDetails={fetchTicketDetails} tickets={allRepairTickets}
-            region={workspaceRegion} today={today} initialPeriod={period.active && period.valid ? period : null}
+            region={workspaceRegion} today={today} initialPeriod={from && to && validDates ? {start:from,end:to} : null}
             onClose={event => {
               const report = event.currentTarget.closest('details.dashboard-chart-group');
               report.open = false;
@@ -1049,7 +1097,7 @@ export default function Dashboard({
                 gap: '12px', 
                 margin: '20px 0',
                 padding: '16px',
-                background: 'rgba(0,0,0,0.25)',
+                background: 'var(--bg-tertiary)',
                 borderRadius: '12px',
                 border: '1px solid var(--border-color)'
               }}>
@@ -1066,8 +1114,8 @@ export default function Dashboard({
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#c084fc' }}>Đổi Máy Cũ</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#c084fc' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-purple)' }}>Đổi Máy Cũ</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--accent-purple)' }}>
                     {selectedNppHistory.stats?.exchangeOld || 0} <span style={{ fontSize: '0.8rem', fontWeight: 'normal' }}>máy</span>
                   </div>
                 </div>
