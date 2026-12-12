@@ -687,7 +687,6 @@ export default function Dashboard({
         })}</div>
       </details>}
 
-      <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} period={period} initiallyOpen={false} />
       {repairsReady && validDates && <details id="repair-tracking-section" className="dashboard-chart-group" onToggle={event => setRepairHistoryOpen(event.currentTarget.open)}>
         <summary>Lịch sử sửa chữa và đổi trả · {repairTickets.length} phiếu</summary>
         {repairHistoryOpen && <div className="dashboard-table-content">
@@ -1042,6 +1041,8 @@ export default function Dashboard({
 
       </div>}
       </details>}
+
+      <WithdrawalHistory history={withdrawalHistory} brand={brand} region={workspaceRegion} period={period} initiallyOpen={false} />
 
       {/* DETAIL MODAL: NPP REPAIR & REPLACEMENT HISTORY */}
       {appSettings.showReport && validDates && <details id="dashboard-report" className="dashboard-chart-group" onToggle={event => {
