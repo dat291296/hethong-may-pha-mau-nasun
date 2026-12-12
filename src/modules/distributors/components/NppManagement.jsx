@@ -438,14 +438,14 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
           const isInactive = String(npp.status || '').toLowerCase().includes('ngưng') || isWithdrawn;
           const parent = pointsById.get(npp.parentNppId);
           return (
-            <div key={npp.id} className={`glass-panel glass-panel-hover${isInactive ? ' npp-card-withdrawn' : ''}`} style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', border: isInactive ? '2px solid rgba(239,68,68,0.75)' : undefined, background: isInactive ? 'linear-gradient(135deg, rgba(127,29,29,0.32), rgba(15,23,42,0.95))' : undefined, boxShadow: isInactive ? '0 0 0 1px rgba(239,68,68,0.18), 0 10px 26px rgba(127,29,29,0.22)' : undefined }}>
+            <div key={npp.id} className={`glass-panel glass-panel-hover${isInactive ? ' npp-card-withdrawn' : ''}`} style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div className="npp-card-heading">
+                  <div className="npp-card-labels">
                     <span className="badge badge-info" style={{ fontFamily: 'var(--font-mono)' }}>{npp.code || npp.id}</span>
                     <span className="badge" style={{
                       background: (npp.brand || 'Nasun') === 'Natos' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(6, 182, 212, 0.18)',
-                      color: (npp.brand || 'Nasun') === 'Natos' ? '#c084fc' : '#22d3ee',
+                      color: (npp.brand || 'Nasun') === 'Natos' ? 'var(--accent-purple)' : 'var(--accent-blue)',
                       border: (npp.brand || 'Nasun') === 'Natos' ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(6, 182, 212, 0.4)',
                       fontWeight: '700'
                     }}>
@@ -515,7 +515,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
                   <strong>NPP chủ quản</strong> · {parent ? `${parent.name} (${parent.code || parent.id})` : 'Chưa xác định'}
                 </div>}
                 {isInactive && (
-                  <div style={{ padding: '8px 10px', marginBottom: '10px', borderRadius: '7px', background: 'rgba(239,68,68,0.16)', border: '1px solid rgba(239,68,68,0.4)', color: '#fecaca', fontSize: '0.76rem', fontWeight: '700' }}>
+                  <div style={{ padding: '8px 10px', marginBottom: '10px', borderRadius: '7px', background: 'rgba(239,68,68,0.16)', border: '1px solid rgba(239,68,68,0.4)', color: 'var(--accent-rose)', fontSize: '0.76rem', fontWeight: '700' }}>
                     {isWithdrawn ? 'Điểm đã thu hồi và hiện không còn bộ máy.' : 'Điểm đã ngưng hợp tác.'}
                   </div>
                 )}
@@ -750,7 +750,7 @@ export default function NppManagement({ workspaceBrand = 'ALL', workspaceRegion 
                       onChange={e => setFormData({ ...formData, locationCoordinates: e.target.value })} 
                     />
                     {gpsStatusMsg && (
-                      <span style={{ display: 'block', fontSize: '0.75rem', color: '#10b981', marginTop: '4px' }}>
+                      <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--accent-emerald)', marginTop: '4px' }}>
                         {gpsStatusMsg}
                       </span>
                     )}

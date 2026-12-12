@@ -149,7 +149,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
 
     return [
       { name: 'Bình thường (OK)', value: okCount, color: '#10b981' },
-      { name: 'Sắp hạn (≤30N)', value: soonCount, color: '#f59e0b' },
+      { name: 'Sắp hạn (≤30N)', value: soonCount, color: 'var(--accent-amber)' },
       { name: 'Quá hạn bảo trì', value: overdueCount, color: '#f43f5e' },
       { name: 'Chưa đặt lịch', value: noDateCount, color: '#64748b' }
     ].filter(d => d.value > 0);
@@ -191,9 +191,9 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
       {loading && systemSets.length === 0 && <DataLoadingState label="Đang tải lịch bảo trì…" />}
       {!loading && sortedSets.length === 0 && <EmptyState title="Chưa có bộ máy phù hợp" description="Kiểm tra miền đang xem hoặc bỏ bộ lọc để tìm bộ máy cần bảo trì." onAction={() => { setSearchTerm(''); setFilter('ALL'); setRegionWorkFilter('ALL'); setProvinceFilter('ALL'); setOwnerFilter('ALL'); setDateFrom(''); setDateTo(''); }} />}
       {/* Header Info Panel */}
-      <div className="glass-panel" style={{ padding: '20px', background: 'linear-gradient(135deg, rgba(30,41,59,1) 0%, rgba(15,23,42,1) 100%)' }}>
+      <div className="glass-panel" style={{ padding: '20px', background: 'var(--bg-card)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ padding: '12px', borderRadius: '12px', background: 'rgba(245,158,11,0.2)', color: '#fbbf24' }}>
+          <div style={{ padding: '12px', borderRadius: '12px', background: 'rgba(245,158,11,0.2)', color: 'var(--accent-amber)' }}>
             <CalendarClock size={28} />
           </div>
           <div>

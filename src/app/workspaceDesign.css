@@ -1,12 +1,12 @@
 .nasun-workspace:is([data-page="dashboard"], [data-page="assets"], [data-page="npp"]) {
-  --fleet-panel: #172538;
-  --fleet-control: #102034;
-  --fleet-ink: #ecf5ff;
-  --fleet-muted: #b0c4d9;
-  --fleet-border: #57758e;
-  --fleet-selected: #203e55;
-  --fleet-cyan: #75d6ff;
-  --fleet-mint: #83e2c0;
+  --fleet-panel: var(--bg-card);
+  --fleet-control: var(--bg-tertiary);
+  --fleet-ink: var(--text-main);
+  --fleet-muted: var(--text-muted);
+  --fleet-border: var(--border-color);
+  --fleet-selected: var(--bg-card-hover);
+  --fleet-cyan: var(--accent-blue);
+  --fleet-mint: var(--accent-emerald);
 }
 .nasun-workspace :is(.installed-machines, .npp-filter-panel, .asset-inventory-toolbar) {
   min-width: 0;
@@ -71,7 +71,7 @@
   font-weight: 700;
 }
 .npp-card-parent, .npp-installed-count strong { color: var(--fleet-cyan); }
-.nasun-workspace .point-type-c2 { color: var(--fleet-mint); background: #173838; }
+.nasun-workspace .point-type-c2 { color: var(--fleet-mint); background: var(--bg-tertiary); }
 .nasun-workspace :is(.installed-machines, .npp-filter-panel, .asset-inventory-toolbar) :is(button,input,select):focus-visible { outline: 2px solid var(--fleet-cyan); outline-offset: 2px; }
 @media (max-width: 950px) {
   .npp-filter-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -82,3 +82,14 @@
   .installed-machines-total { grid-column: 1 / -1; }
   .asset-inventory-toolbar .filter-search-row > * { flex: 1 0 100%; }
 }
+
+.npp-card-heading, .npp-card-labels {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.npp-card-heading { justify-content: space-between; margin-bottom: 12px; }
+.npp-card-labels .badge { max-width: 100%; overflow-wrap: anywhere; }
+.npp-card-heading + h3 .repair-missing-fields { display: block; }
+.nasun-workspace .npp-card-withdrawn { border: 2px solid var(--accent-rose); }
