@@ -220,7 +220,7 @@ export default function MaintenanceSchedule({ loading = false, onReturnToProfile
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
           <div>
             <h3 style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--accent-cyan)', margin: 0 }}>🗺️ Kế Hoạch Công Tác Bảo Trì Năm {selectedYear}</h3>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>Theo dõi NPP đã bảo trì và danh sách cần đi công tác theo ba miền.</p>
+            <p role="status" className="resource-muted"><strong>{countMaintenanceNpps(pendingAnnualWork).toLocaleString('vi-VN')} NPP</strong> còn máy chưa bảo trì trong năm{regionWorkFilter !== 'ALL' && ` · ${regionWorkFilter}`}</p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><label htmlFor="maintenance-year" style={{ color: 'var(--text-muted)', fontSize: '.82rem' }}>Năm</label><select id="maintenance-year" className="form-select" style={{ width: 'auto' }} aria-label="Chọn năm bảo trì" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>{maintenanceYears.map(year => <option key={year} value={year}>{year}</option>)}</select><button className={`btn btn-sm ${regionWorkFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setRegionWorkFilter('ALL')}>Cả 3 miền</button></div>
         </div>
